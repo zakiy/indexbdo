@@ -1034,9 +1034,11 @@ async function cekUpdateDariGitHub(manual = false) {
   }
 }
 
-document.querySelectorAll('#hal-atur form').forEach(form => {
-  form.addEventListener('submit', () => {
-    setTimeout(kirimKeGitHub, 500);
+document.querySelectorAll('#hal-atur button.utama').forEach(btn => {
+  btn.addEventListener('click', () => {
+    if (btn.textContent.trim() === 'Simpan') {
+      setTimeout(kirimKeGitHub, 800);
+    }
   });
 });
 
