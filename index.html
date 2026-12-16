@@ -217,6 +217,20 @@
         </div>
         <p class="bantuan" id="infoPWA">Pasang di layar utama: buka lewat https lalu pilih “Tambahkan ke Layar Utama”.</p>
       </div>
+      <div class="kartu form" data-bagian="panel">
+        <h2><svg class="ikon-judul"><use href="#i-unggah"/></svg>Sinkronisasi GitHub (Live)</h2>
+        <p class="bantuan">Masukkan token GitHub (khusus admin) agar pengaturan dan data otomatis tersinkron ke perangkat lain.</p>
+        <label class="label" for="github-token">Personal Access Token (PAT)</label>
+        <input type="password" id="github-token" placeholder="Tempel github_pat_... di sini" autocomplete="off">
+        <div class="baris-aksi">
+          <button type="button" class="btn utama" data-bagian="utama" onclick="simpanToken()">Simpan Token</button>
+          <button type="button" class="btn" onclick="cekUpdateDariGitHub(true)">Tarik Data Sekarang</button>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</main>
       <div class="setting-item">
     </div>
   </section>
