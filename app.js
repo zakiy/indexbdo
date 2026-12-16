@@ -971,7 +971,7 @@ async function kirimKeGitHub() {
     }
   }
 
-  const apiUrl = `https://github.com{GH_OWNER}/${GH_REPO}/contents/${GH_FILE}`;
+  const apiUrl = `const apiUrl = 'https://github.com' + GH_OWNER + '/' + GH_REPO + '/contents/' + GH_FILE;`;
 
   try {
     // Cek SHA file settings.json saat ini
@@ -1009,7 +1009,7 @@ async function kirimKeGitHub() {
 let terakhirUpdate = '';
 
 async function cekUpdateDariGitHub(manual = false) {
-  const rawUrl = `https://githubusercontent.com{GH_OWNER}/${GH_REPO}/main/${GH_FILE}?t=${Date.now()}`;
+  const rawUrl = `const rawUrl = 'https://githubusercontent.com' + GH_OWNER + '/' + GH_REPO + '/main/' + GH_FILE + '?t=' + Date.now();`;
    
   try {
     const res = await fetch(rawUrl);
