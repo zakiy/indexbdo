@@ -939,3 +939,114 @@ var KONFIG = {
   else buka(['absen', 'kalender', 'rekap', 'izin', 'karyawan', 'atur'].indexOf(awalHal) >= 0 ? awalHal : 'absen');
   tandaiBagian(); hitungTeksBagian();
 })();
+
+// === SINKRONISASI LIVE KE GITHUB ===
+const GH_OWNER = 'zakiy';
+const GH_REPO = 'indexbdo';
+const GH_FILE = 'settings.json';
+
+// 1. Simpan Token di browser perangkat Admin
+function simpanToken() {
+  const input = document.getElementById('github-token');
+  const token = input ? input.value.trim() : '';
+  if (!token) return alert('Masukkan token terlebih dahulu!');
+  
+  localStorage.setItem('gh_sync_token', token);
+  input.value = '';
+  alert('Token berhasil disimpan! Perangkat ini sekarang bisa mengirim perubahan.');
+}
+
+// 2. Kirim semua data & pengaturan aplikasi ke GitHub
+async function kirimKeGitHub() {
+  const token = localStorage.getItem('gh_sync_token');
+  if (!token) return; // Jika bukan perangkat admin (tanpa token), lewati
+
+  // Mengambil seluruh data aplikasi yang tersimpan di localStorage
+  // (Sesuaikan 'absensi_data' jika nama key di app.js berbeda)
+  const semuaData = {};
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (key !== 'gh_sync_token') {
+      semuaData[key] = localStorage.getItem(key);
+    }
+  }
+
+  const apiUrl = `https://github.com{GH_OWNER}/${GH_REPO}/contents/${GH_FILE}`;
+
+  try {
+    // Cek SHA file settings.json saat ini
+    const resGet = await fetch(apiUrl, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const fileData = await resGet.json();
+
+    // Ubah data ke Base64
+    const contentBase64 = btoa(unescape(encodeURIComponent(JSON.stringify(semuaData, null, 2))));
+
+    // Update file di GitHub
+    const resPut = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        message: 'Auto-update pengaturan web',
+        content: contentBase64,
+        sha: fileData.sha
+      })
+    });
+
+    if (resPut.ok) {
+      console.log('Data berhasil disinkronkan ke GitHub!');
+    }
+  } catch (err) {
+    console.error('Gagal mengirim ke GitHub:', err);
+  }
+}
+
+// 3. Tarik pembaruan otomatis di perangkat lain
+let terakhirUpdate = '';
+
+async function cekUpdateDariGitHub(manual = false) {
+  const rawUrl = `https://githubusercontent.com{GH_OWNER}/${GH_REPO}/main/${GH_FILE}?t=${Date.now()}`;
+
+  try {
+    const res = await fetch(rawUrl);
+    if (!res.ok) return;
+
+    const teksBaru = await res.text();
+    if (teksBaru && teksBaru !== terakhirUpdate) {
+      terakhirUpdate = teksBaru;
+      const dataBaru = JSON.parse(teksBaru);
+
+      // Terapkan data baru ke localStorage perangkat ini
+      let adaPerubahan = false;
+      for (const key in dataBaru) {
+        if (localStorage.getItem(key) !== dataBaru[key]) {
+          localStorage.setItem(key, dataBaru[key]);
+          adaPerubahan = true;
+        }
+      }
+
+      if (adaPerubahan) {
+        if (manual) alert('Data berhasil diperbarui!');
+        location.reload(); // Muat ulang halaman agar setting baru langsung tampil
+      } else if (manual) {
+        alert('Data sudah paling baru.');
+      }
+    }
+  } catch (err) {
+    console.error('Gagal mengecek pembaruan:', err);
+  }
+}
+
+// Otomatis kirim ke GitHub setiap kali ada tombol Simpan di halaman Atur diklik
+document.querySelectorAll('#hal-atur form').forEach(form => {
+  form.addEventListener('submit', () => {
+    setTimeout(kirimKeGitHub, 500);
+  });
+});
+
+// Cek pembaruan dari GitHub setiap 20 detik
+setInterval(() => cekUpdateDariGitHub(false), 20000);
