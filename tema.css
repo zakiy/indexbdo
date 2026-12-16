@@ -1,0 +1,11 @@
+/* TEMA — diubah otomatis oleh customizer Maliki Studio (malikisaputra.biz.id/kode) */
+:root {
+  --tema-utama: #00ffff;    /* warna brand utama (tombol, tautan, sorotan) */
+  --tema-aksen: #f59e0b;    /* warna aksen kedua (badge, grafik, highlight) */
+  --tema-radius: 18px;      /* sudut kartu/tombol */
+  --tema-font: "Space Grotesk", system-ui, sans-serif;
+  --tema-latar: #000000;   /* latar halaman */
+  --tema-panel: #000000;   /* kartu/panel/form */
+  --tema-nav: #000000;   /* sidebar/header/nav bawah */
+  --tema-teks: #ffffff;   /* teks utama */
+}
