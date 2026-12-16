@@ -1010,6 +1010,7 @@ let terakhirUpdate = '';
 
 async function cekUpdateDariGitHub(manual = false) {
   const rawUrl = `https://githubusercontent.com{GH_OWNER}/${GH_REPO}/main/${GH_FILE}?t=${Date.now()}`;
+   
   try {
     const res = await fetch(rawUrl);
     if (!res.ok) return;
