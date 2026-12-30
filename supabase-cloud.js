@@ -62,6 +62,7 @@
       x.id = r.legacy_id || x.id || r.id;
       x.nama = r.name || x.nama || '';
       x.jabatan = r.position || x.jabatan || '';
+      x.phone = r.phone || '';
       x.aktif = r.active !== false;
       x._cloudId = r.id;
       return x;
@@ -123,16 +124,22 @@
       if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
       return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});
     }
-    var cloudEmployees = await allRows('employees','id,legacy_id,legacy_data');
+    var cloudEmployees = await allRows('employees','id,legacy_id,phone');
     var employeeId = {}, employeeRowId = {};
     cloudEmployees.forEach(function (x) { employeeId[x.legacy_id] = x.id; });
-    var employees = data.karyawan.map(function (x) {
+    for (var i=0;i<data.karyawan.length;i++) {
+      var x = data.karyawan[i];
       var legacy = Object.assign({}, x); delete legacy._cloudId;
       var legacyId = String(x.id);
-      return {id:employeeId[legacyId] || uuid(),legacy_id:legacyId,name:x.nama || '',position:x.jabatan || '',active:x.aktif !== false,legacy_data:legacy};
-    });
-    for (var i=0;i<employees.length;i+=100) {
-      var e = await db.from('employees').upsert(employees.slice(i,i+100),{onConflict:'id'});
+      var payload = {legacy_id:legacyId,name:x.nama || '',position:x.jabatan || '',phone:x.phone || null,active:x.aktif !== false,legacy_data:legacy};
+      var e;
+      if (employeeId[legacyId]) {
+        e = await db.from('employees').update(payload).eq('id',employeeId[legacyId]);
+      } else {
+        var newId = uuid();
+        e = await db.from('employees').insert(Object.assign({id:newId},payload));
+        employeeId[legacyId] = newId;
+      }
       if (e.error) throw e.error;
     }
     var activeLegacyIds = {};
