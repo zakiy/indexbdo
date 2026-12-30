@@ -1,0 +1,5 @@
+[functions.employee-login]
+verify_jwt = false
+
+[functions.admin-set-employee]
+verify_jwt = true
