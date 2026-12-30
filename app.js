@@ -514,8 +514,8 @@ var KONFIG = {
   $('#kalSebelum').onclick = function () { kalBulan.setMonth(kalBulan.getMonth() - 1); tglDipilih = null; renderKalender(); };
   $('#kalSesudah').onclick = function () { kalBulan.setMonth(kalBulan.getMonth() + 1); tglDipilih = null; renderKalender(); };
   function renderKalender() {
-    var daftar = aktif();
-    if (!kalK || !karyawan(kalK)) kalK = kidAbsen();
+    var daftar = D.karyawan.slice();
+    if (!kalK || !karyawan(kalK)) kalK = (daftar.filter(function (x) { return x.aktif !== false; })[0] || daftar[0] || {}).id || null;
     $('#chipOrang').innerHTML = daftar.map(function (k) { return '<button class="chip" role="tab" aria-selected="' + (k.id === kalK) + '" data-k="' + k.id + '">' + avatar(k) + esc(k.nama.split(' ')[0]) + '</button>'; }).join('');
     $$('#chipOrang .chip').forEach(function (b) { b.onclick = function () { kalK = b.getAttribute('data-k'); tglDipilih = null; renderKalender(); }; });
     var k = karyawan(kalK), th = kalBulan.getFullYear(), bl = kalBulan.getMonth();
@@ -545,8 +545,9 @@ var KONFIG = {
     var a = absenTgl(k.id, tgl), s = statusHari(k, tgl), z = izinPada(k.id, tgl), d = dariKunci(tgl);
     var html = '<h3>' + tglPanjang(d) + ' ' + chip(s) + '</h3>';
     if (a) {
+      var jadwal = a.jadwal || {};
       html += '<dl><dt>Masuk</dt><dd>' + jamDari(a.masuk) + (a.telat ? ' <span class="status st-telat">+' + a.telat + ' mnt</span>' : '') + '</dd><dt>Pulang</dt><dd>' + jamDari(a.pulang) + '</dd>' +
-        '<dt>Jadwal</dt><dd>' + esc(a.jadwal.masuk) + '–' + esc(a.jadwal.pulang) + '</dd><dt>Lembur</dt><dd>' + (a.lembur ? durasi(a.lembur) : '—') + '</dd>' +
+        '<dt>Jadwal</dt><dd>' + esc(jadwal.masuk || '—') + '–' + esc(jadwal.pulang || '—') + '</dd><dt>Lembur</dt><dd>' + (a.lembur ? durasi(a.lembur) : '—') + '</dd>' +
         '<dt>Lokasi</dt><dd>' + (a.lokasi ? (a.lokasi.jarak != null ? a.lokasi.jarak + ' m dari kantor' : a.lokasi.lat + ', ' + a.lokasi.lng) : '—') + '</dd><dt>Lewat</dt><dd>' + (a.sumber === 'kiosk' ? 'Kiosk' : 'HP pribadi') + '</dd></dl>';
     } else if (z) html += '<p><b>' + LABEL[z.jenis] + ':</b> ' + esc(z.alasan) + '</p>';
     else html += '<p class="redup">' + (s === 'libur' ? 'Hari libur karyawan ini.' : s === 'alpa' ? 'Tidak ada absen dan tidak ada izin.' : 'Belum ada data.') + '</p>';
