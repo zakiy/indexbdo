@@ -569,7 +569,7 @@ var KONFIG = {
         {label:'Simpan perubahan',kelas:'utama',nilai:function(){return {masuk:$('#editJamMasuk').value,pulang:$('#editJamPulang').value};}}
       ]).then(async function(v){
         if (!v) return;
-        if (v.masuk && !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v.masuk) || v.pulang && !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v.pulang)) { toast('Format jam tidak valid.'); return; }
+        if (v.masuk && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.masuk) || v.pulang && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.pulang)) { toast('Format jam tidak valid.'); return; }
         if (v.masuk && v.pulang) {
           var mi=keMenit(v.masuk), mp=keMenit(v.pulang);
           if ((mp<=mi && mp!==0) && !(a.jadwal && keMenit(a.jadwal.pulang)<keMenit(a.jadwal.masuk))) { toast('Jam pulang harus setelah jam masuk.'); return; }
