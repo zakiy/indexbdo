@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#4f46e5">
+<title>Login Karyawan — Absensi</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#172033;background:#f3f5fb}
+*{box-sizing:border-box}body{margin:0;padding:20px;min-height:100vh;display:grid;place-items:center}
+main{width:min(100%,560px);background:white;border:1px solid #e5e7eb;border-radius:18px;padding:24px;box-shadow:0 12px 36px #17203312}
+h1{font-size:24px;margin:0 0 6px}p{color:#64748b;line-height:1.5}
+label{display:block;font-weight:650;margin:16px 0 7px}
+input,select,textarea,button{font:inherit;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px}
+button{background:#4f46e5;color:white;border:0;font-weight:700;margin-top:16px;cursor:pointer}
+button.secondary{background:#eef2ff;color:#3730a3}
+.small{font-size:13px;color:#64748b}.error{color:#b91c1c}.success{color:#166534}
+#app{display:none}.item{padding:12px 0;border-bottom:1px solid #e5e7eb}.item b{display:block}.pill{font-size:12px;background:#eef2ff;padding:3px 8px;border-radius:99px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}nav button{width:auto;margin:0;padding:9px 12px}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<main>
+<section id="login">
+<h1>Absensi Karyawan</h1><p>Masuk menggunakan nomor HP dan PIN yang diberikan admin.</p>
+<form id="loginForm">
+<label for="phone">Nomor HP</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx" required>
+<label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="current-password" required>
+<button id="loginBtn">Masuk</button>
+</form>
+<p id="loginMsg" class="small" role="status"></p>
+</section>
+<section id="app">
+<h1 id="greeting">Halo</h1><p>Ini adalah data absensi dan pengajuan izin akun Anda.</p>
+<nav><button data-tab="attendance">Riwayat absensi</button><button data-tab="leave">Pengajuan izin</button><button id="logout" class="secondary">Keluar</button></nav>
+<div id="attendance">
+<h2>Riwayat absensi</h2><div id="attendanceList"><p class="small">Memuat data…</p></div>
+</div>
+<div id="leave" hidden>
+<h2>Ajukan izin</h2>
+<form id="leaveForm">
+<label for="leaveType">Jenis</label><select id="leaveType"><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="cuti">Cuti</option></select>
+<label for="startDate">Tanggal mulai</label><input id="startDate" type="date" required>
+<label for="endDate">Tanggal selesai</label><input id="endDate" type="date" required>
+<label for="reason">Alasan</label><textarea id="reason" rows="3" maxlength="500" required></textarea>
+<button>Kirim pengajuan</button>
+</form>
+<p id="leaveMsg" class="small" role="status"></p>
+<h2>Riwayat pengajuan</h2><div id="leaveList"></div>
+</div>
+</section>
+</main>
+<script>
+(function(){
+'use strict';
+const URL='https://rzfijgcqwnybndnayubm.supabase.co';
+const KEY='sb_publishable_gXgmCqybte5HrkL3M46mVQ_PziyY5OM';
+const db=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const date=s=>s?new Date(s+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-';
+function message(id,text,kind){$(id).textContent=text;$(id).className=kind||'small';}
+async function showApp(){
+ const {data:{user}}=await db.auth.getUser();
+ if(!user)return;
+ const {data:profile,error}=await db.from('profiles').select('full_name,role,employee_id').eq('id',user.id).maybeSingle();
+ if(error||!profile||profile.role!=='employee'||!profile.employee_id){await db.auth.signOut();return;}
+ $('login').style.display='none';$('app').style.display='block';$('greeting').textContent='Halo, '+(profile.full_name||'Karyawan');
+ await loadAttendance(profile.employee_id);await loadLeaves(profile.employee_id);
+ db.channel('employee-portal-'+profile.employee_id)
+ .on('postgres_changes',{event:'*',schema:'public',table:'attendance',filter:'employee_id=eq.'+profile.employee_id},()=>loadAttendance(profile.employee_id))
+ .on('postgres_changes',{event:'*',schema:'public',table:'leave_requests',filter:'employee_id=eq.'+profile.employee_id},()=>loadLeaves(profile.employee_id))
+ .subscribe();
+}
+async function loadAttendance(employeeId){
+ const {data,error}=await db.from('attendance').select('work_date,check_in,check_out').eq('employee_id',employeeId).order('work_date',{ascending:false}).limit(100);
+ if(error){$('attendanceList').textContent='Riwayat belum dapat dimuat.';return;}
+ $('attendanceList').innerHTML=data.length?data.map(x=>'<div class="item"><b>'+esc(date(x.work_date))+'</b><span class="small">Masuk: '+esc(x.check_in?new Date(x.check_in).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'-')+' · Pulang: '+esc(x.check_out?new Date(x.check_out).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'-')+'</span></div>').join(''):'<p class="small">Belum ada riwayat absensi.</p>';
+}
+async function loadLeaves(employeeId){
+ const {data,error}=await db.from('leave_requests').select('leave_type,start_date,end_date,reason,status,created_at').eq('employee_id',employeeId).order('created_at',{ascending:false}).limit(100);
+ if(error){$('leaveList').textContent='Riwayat pengajuan belum dapat dimuat.';return;}
+ $('leaveList').innerHTML=data.length?data.map(x=>'<div class="item"><b>'+esc(x.leave_type.toUpperCase())+' · '+esc(date(x.start_date))+' – '+esc(date(x.end_date))+'</b><span class="pill">'+esc(x.status)+'</span><p class="small">'+esc(x.reason||'')+'</p></div>').join(''):'<p class="small">Belum ada pengajuan.</p>';
+}
+$('loginForm').addEventListener('submit',async e=>{
+ e.preventDefault();$('loginBtn').disabled=true;message('loginMsg','Memeriksa akun…');
+ try{
+  const response=await fetch(URL+'/functions/v1/employee-login',{method:'POST',headers:{'Content-Type':'application/json','apikey':KEY},body:JSON.stringify({phone:$('phone').value,pin:$('pin').value})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||'Login gagal.');
+  const {error}=await db.auth.verifyOtp({token_hash:result.token_hash,type:'magiclink'});
+  if(error)throw error;
+  $('pin').value='';await showApp();
+ }catch(err){message('loginMsg',err.message||'Login gagal.','error');}
+ finally{$('loginBtn').disabled=false;}
+});
+$('leaveForm').addEventListener('submit',async e=>{
+ e.preventDefault();message('leaveMsg','Mengirim pengajuan…');
+ const {data:{user}}=await db.auth.getUser();
+ const {data:profile}=await db.from('profiles').select('employee_id').eq('id',user.id).single();
+ const start=$('startDate').value,end=$('endDate').value;
+ if(end<start){message('leaveMsg','Tanggal selesai tidak boleh sebelum tanggal mulai.','error');return;}
+ const {error}=await db.from('leave_requests').insert({employee_id:profile.employee_id,leave_type:$('leaveType').value,start_date:start,end_date:end,reason:$('reason').value,status:'pending'});
+ if(error){message('leaveMsg','Pengajuan gagal dikirim.','error');return;}
+ $('reason').value='';message('leaveMsg','Pengajuan berhasil dikirim.','success');await loadLeaves(profile.employee_id);
+});
+document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
+ const leave=b.dataset.tab==='leave';$('attendance').hidden=leave;$('leave').hidden=!leave;
+}));
+$('logout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
+db.auth.getSession().then(({data})=>{if(data.session)showApp();});
+})();
+</script>
+</body></html>
