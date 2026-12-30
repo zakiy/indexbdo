@@ -632,7 +632,14 @@ var KONFIG = {
           var client = window.AbsensiCloud && window.AbsensiCloud.getClient();
           if (!client) throw new Error('Koneksi Supabase belum tersedia.');
           var result = await client.storage.from('attendance-selfies').createSignedUrl(path, 120);
+          // Jika token sesi admin kedaluwarsa/tidak sinkron, perbarui sesi lalu coba sekali lagi.
+          if (result.error) {
+            var refreshed = await client.auth.refreshSession();
+            if (refreshed.error) throw result.error;
+            result = await client.storage.from('attendance-selfies').createSignedUrl(path, 120);
+          }
           if (result.error) throw result.error;
+          if (!result.data || !result.data.signedUrl) throw new Error('Supabase tidak mengembalikan tautan foto.');
           target.innerHTML = '<p><b>' + esc(button.getAttribute('data-selfie-label')) + '</b></p><img class="foto-kecil" style="width:min(100%,420px);height:auto;max-height:520px;object-fit:contain" alt="' + esc(button.getAttribute('data-selfie-label')) + ' ' + esc(k.nama) + '" src="' + result.data.signedUrl + '">';
         } catch (error) {
           target.textContent = 'Foto tidak dapat dibuka: ' + (error.message || error);
