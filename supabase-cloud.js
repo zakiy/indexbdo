@@ -287,12 +287,14 @@
       if (pulangMenit <= masukMenit) batasPulang.setDate(batasPulang.getDate()+1);
     }
     var canEditCheckout = !!batasPulang && Date.now() >= batasPulang.getTime();
-    var currentCheckout = found.data.check_out || (found.data.legacy_data && found.data.legacy_data.pulang) || null;
-    if (!canEditCheckout && checkOut !== currentCheckout) {
-      throw new Error('Jam pulang belum dapat diedit. Admin baru bisa mengubahnya setelah jadwal pulang dan tanggal lintas hari terlewati; karyawan tetap dapat absen pulang real-time.');
-    }
-    legacy.masuk=checkIn; legacy.pulang=canEditCheckout ? checkOut : currentCheckout;
-    var payload={employee_id:emp.data.id,work_date:workDate,check_in:checkIn,check_out:canEditCheckout ? checkOut : currentCheckout,legacy_data:legacy};
+    var currentCheckout = found.data ? (found.data.check_out || (found.data.legacy_data && found.data.legacy_data.pulang) || null) : null;
+    // Sebelum jadwal pulang, abaikan nilai checkout dari form dan pertahankan nilai cloud.
+    // Dengan demikian admin tetap dapat menyimpan koreksi jam masuk tanpa mengisi jam pulang.
+    var finalCheckout = canEditCheckout ? (checkOut || null) : currentCheckout;
+    legacy.id = legacy.id || ('admin-' + legacyEmployeeId + '-' + workDate);
+    legacy.kid = String(legacyEmployeeId); legacy.tgl = workDate;
+    legacy.masuk = checkIn || null; legacy.pulang = finalCheckout;
+    var payload={legacy_id:String(legacy.id),employee_id:emp.data.id,work_date:workDate,check_in:checkIn || null,check_out:finalCheckout,legacy_data:legacy};
     var upd = found.data
       ? await db.from('attendance').update(payload).eq('id',found.data.id).select('id')
       : await db.from('attendance').insert(payload).select('id');
