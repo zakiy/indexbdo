@@ -551,7 +551,7 @@ var KONFIG = {
         '<dt>Lokasi</dt><dd>' + (a.lokasi ? (a.lokasi.jarak != null ? a.lokasi.jarak + ' m dari kantor' : a.lokasi.lat + ', ' + a.lokasi.lng) : '—') + '</dd><dt>Lewat</dt><dd>' + (a.sumber === 'kiosk' ? 'Kiosk' : 'HP pribadi') + '</dd></dl>';
     } else if (z) html += '<p><b>' + LABEL[z.jenis] + ':</b> ' + esc(z.alasan) + '</p>';
     else html += '<p class="redup">' + (s === 'libur' ? 'Hari libur karyawan ini.' : s === 'alpa' ? 'Tidak ada absen dan tidak ada izin.' : 'Belum ada data.') + '</p>';
-    if (a) html += '<div class="baris-aksi" style="margin-top:12px"><button type="button" class="btn bahaya" id="resetAbsensiHariIni">Reset jam masuk &amp; pulang</button></div><p class="redup" style="font-size:12px">Khusus admin. Menghapus catatan absensi pada tanggal ini saja.</p>';
+    if (a) html += '<div class="baris-aksi" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn" id="editJamAbsensi">Edit jam masuk &amp; pulang</button><button type="button" class="btn bahaya" id="resetAbsensiHariIni">Reset jam masuk &amp; pulang</button></div><p class="redup" style="font-size:12px">Hanya admin yang dapat mengubah jam absensi atau mereset catatan.</p>';
     if (a && (a.check_in_selfie_path || a.check_out_selfie_path)) {
       html += '<div class="baris-aksi" style="margin-top:12px;flex-wrap:wrap">' +
         (a.check_in_selfie_path ? '<button type="button" class="btn" data-selfie-path="' + esc(a.check_in_selfie_path) + '" data-selfie-label="Selfie masuk">Lihat selfie masuk</button>' : '') +
@@ -560,6 +560,34 @@ var KONFIG = {
     } else if (a && a.foto) html += '<div id="fotoDetail" class="bantuan">Foto lama tersimpan di perangkat asal dan tidak tersedia di penyimpanan cloud.</div>';
     $('#detailHari').innerHTML = html;
     if (a && a.foto && !a.check_in_selfie_path) fotoAmbil(a.id).then(function (f) { if (f && $('#fotoDetail')) $('#fotoDetail').innerHTML = '<img class="foto-kecil" alt="Selfie masuk ' + esc(k.nama) + '" src="' + f + '">'; });
+    var editButton = $('#editJamAbsensi');
+    if (editButton) editButton.onclick = function () {
+      var masukAwal = a.masuk ? jamDari(a.masuk) : '';
+      var pulangAwal = a.pulang ? jamDari(a.pulang) : '';
+      dialog('Edit jam absensi', '<p><b>' + esc(k.nama) + '</b> · ' + esc(tglPanjang(d)) + '</p><label for="editJamMasuk">Jam masuk</label><input id="editJamMasuk" type="time" value="' + esc(masukAwal) + '" style="width:100%;margin:6px 0 14px"><label for="editJamPulang">Jam pulang</label><input id="editJamPulang" type="time" value="' + esc(pulangAwal) + '" style="width:100%;margin:6px 0 8px"><p class="redup" style="font-size:12px">Kosongkan salah satu kolom jika jam tersebut belum ada.</p>', [
+        {label:'Batal',nilai:null},
+        {label:'Simpan perubahan',kelas:'utama',nilai:function(){return {masuk:$('#editJamMasuk').value,pulang:$('#editJamPulang').value};}}
+      ]).then(async function(v){
+        if (!v) return;
+        if (v.masuk && !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v.masuk) || v.pulang && !/^([01]\\d|2[0-3]):[0-5]\\d$/.test(v.pulang)) { toast('Format jam tidak valid.'); return; }
+        if (v.masuk && v.pulang) {
+          var mi=keMenit(v.masuk), mp=keMenit(v.pulang);
+          if ((mp<=mi && mp!==0) && !(a.jadwal && keMenit(a.jadwal.pulang)<keMenit(a.jadwal.masuk))) { toast('Jam pulang harus setelah jam masuk.'); return; }
+        }
+        editButton.disabled=true;
+        try {
+          if (!window.AbsensiCloud || typeof window.AbsensiCloud.editAttendanceTimes !== 'function') throw new Error('Fitur edit jam admin belum tersedia.');
+          var masukISO=v.masuk?new Date(tgl+'T'+v.masuk+':00').toISOString():null;
+          var pulangISO=v.pulang?new Date(tgl+'T'+v.pulang+':00').toISOString():null;
+          await window.AbsensiCloud.editAttendanceTimes(k.id,tgl,masukISO,pulangISO);
+          a.masuk=masukISO; a.pulang=pulangISO;
+          if (a.jadwal) a.telat=masukISO?Math.max(0,Math.round((new Date(masukISO)-new Date(tgl+'T'+a.jadwal.masuk+':00'))/60000)):0;
+          a.lembur=pulangISO?hitungLembur(a,D.uang.minLembur):0;
+          simpan(); renderSemua();
+          toast('Jam absensi berhasil diperbarui dan disinkronkan.');
+        } catch(e) { toast('Gagal mengubah jam: '+(e.message||e)); editButton.disabled=false; }
+      });
+    };
     var resetButton = $('#resetAbsensiHariIni');
     if (resetButton) resetButton.onclick = function () {
       dialog('Reset absensi karyawan?', '<p>Jam masuk, jam pulang, lokasi, dan selfie untuk <b>' + esc(k.nama) + '</b> pada tanggal <b>' + esc(tglPanjang(d)) + '</b> akan dihapus. Riwayat tanggal lain tetap aman.</p>', [
