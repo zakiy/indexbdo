@@ -274,7 +274,7 @@
     if (profile.error || !profile.data || profile.data.role !== 'admin') throw new Error('Hanya admin yang boleh mengubah jam absensi.');
     var emp = await db.from('employees').select('id').eq('legacy_id',String(legacyEmployeeId)).maybeSingle();
     if (emp.error || !emp.data) throw new Error('Data karyawan tidak ditemukan.');
-    var found = await db.from('attendance').select('id,legacy_data').eq('employee_id',emp.data.id).eq('work_date',workDate).maybeSingle();
+    var found = await db.from('attendance').select('id,check_in,check_out,legacy_data').eq('employee_id',emp.data.id).eq('work_date',workDate).maybeSingle();
     if (found.error) throw found.error;
     var legacy = Object.assign({},found.data && found.data.legacy_data || {});
     if (!found.data) legacy = {id:'admin-'+legacyEmployeeId+'-'+workDate,kid:String(legacyEmployeeId),tgl:workDate,jadwal:shiftSchedule||{},masuk:null,pulang:null};
@@ -287,7 +287,7 @@
       if (pulangMenit <= masukMenit) batasPulang.setDate(batasPulang.getDate()+1);
     }
     var canEditCheckout = !!batasPulang && Date.now() >= batasPulang.getTime();
-    var currentCheckout = found.data.legacy_data && found.data.legacy_data.pulang || null;
+    var currentCheckout = found.data.check_out || (found.data.legacy_data && found.data.legacy_data.pulang) || null;
     if (!canEditCheckout && checkOut !== currentCheckout) {
       throw new Error('Jam pulang belum dapat diedit. Admin baru bisa mengubahnya setelah jadwal pulang dan tanggal lintas hari terlewati; karyawan tetap dapat absen pulang real-time.');
     }
