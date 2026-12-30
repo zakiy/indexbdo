@@ -54,7 +54,7 @@ Deno.serve(async(req)=>{
   const start=employeeShift?.masuk?Number(employeeShift.masuk.slice(0,2))*60+Number(employeeShift.masuk.slice(3,5)):null;
   const end=employeeShift?.pulang?Number(employeeShift.pulang.slice(0,2))*60+Number(employeeShift.pulang.slice(3,5)):null;
   const overnight=start!==null&&end!==null&&end<start;
-  const workDate=overnight&&minuteNow<end?(()=>{const d=new Date(nowJakarta);d.setDate(d.getDate()-1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");})():jakartaDate();
+  const workDate=overnight&&minuteNow<=end?(()=>{const d=new Date(nowJakarta);d.setDate(d.getDate()-1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");})():jakartaDate();
   const now=new Date().toISOString(),gps=hasCoords?{lat,lng,distance_m:distance}:null;
   const {data:existing,error:readError}=await admin.from("attendance").select("id,legacy_id,check_in,check_out,legacy_data").eq("employee_id",employee.id).eq("work_date",workDate).maybeSingle();
   if(readError)throw readError;
