@@ -76,6 +76,8 @@
       x.tgl = r.work_date || x.tgl;
       x.masuk = r.check_in || x.masuk || null;
       x.pulang = r.check_out || x.pulang || null;
+      x.check_in_selfie_path = r.check_in_selfie_path || x.check_in_selfie_path || null;
+      x.check_out_selfie_path = r.check_out_selfie_path || x.check_out_selfie_path || null;
       return x;
     });
     var leaves = rows.leave_requests.map(function (r) {
@@ -111,7 +113,7 @@
   async function fetchAll() {
     var results = await Promise.all([
       allRows('employees','id,legacy_id,name,position,phone,active,legacy_data'),
-      allRows('attendance','id,legacy_id,employee_id,work_date,check_in,check_out,legacy_data'),
+      allRows('attendance','id,legacy_id,employee_id,work_date,check_in,check_out,check_in_selfie_path,check_out_selfie_path,legacy_data'),
       allRows('leave_requests','id,legacy_id,employee_id,leave_type,start_date,end_date,reason,status,created_at,legacy_data'),
       db.from('app_settings').select('id,company_name,settings').eq('id',true).maybeSingle()
     ]);
@@ -159,7 +161,7 @@
     oldAttendance.forEach(function(x){attendanceIds[x.legacy_id]=x.id;});
     var attendance = data.absen.map(function (x) {
       return {id:attendanceIds[String(x.id)] || uuid(),legacy_id:String(x.id),employee_id:employeeId[String(x.kid)],work_date:x.tgl,
-        check_in:x.masuk || null,check_out:x.pulang || null,legacy_data:Object.assign({},x)};
+        check_in:x.masuk || null,check_out:x.pulang || null,check_in_selfie_path:x.check_in_selfie_path || null,check_out_selfie_path:x.check_out_selfie_path || null,legacy_data:Object.assign({},x)};
     }).filter(function(x){return !!x.employee_id && !!x.work_date;});
     for (var j=0;j<attendance.length;j+=100) {
       var a = await db.from('attendance').upsert(attendance.slice(j,j+100),{onConflict:'id'});
