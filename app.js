@@ -547,7 +547,7 @@ var KONFIG = {
     if (a) {
       html += '<dl><dt>Masuk</dt><dd>' + jamDari(a.masuk) + (a.telat ? ' <span class="status st-telat">+' + a.telat + ' mnt</span>' : '') + '</dd><dt>Pulang</dt><dd>' + jamDari(a.pulang) + '</dd>' +
         '<dt>Jadwal</dt><dd>' + esc(a.jadwal.masuk) + '–' + esc(a.jadwal.pulang) + '</dd><dt>Lembur</dt><dd>' + (a.lembur ? durasi(a.lembur) : '—') + '</dd>' +
-        '<dt>Lokasi</dt><dd>' + (a.lokasi ? (a.lokasi.jarak != null ? a.lokasi.jarak + ' m dari kantor' : a.lokasi.lat + ', ' + a.lokasi.lng) : '—') + '</dd><dt>Lewat</dt><dd>' + (a.sumber === 'kiosk' ? 'Kiosk' : 'HP pribadi') + '</dd></dl><div id="fotoDetail"></div>';
+        '<dt>Lokasi</dt><dd>' + (a.lokasi ? (a.lokasi.jarak != null ? a.lokasi.jarak + ' m dari kantor' : a.lokasi.lat + ', ' + a.lokasi.lng) : '—') + '</dd><dt>Lewat</dt><dd>' + (a.sumber === 'kiosk' ? 'Kiosk' : 'HP pribadi') + '</dd></dl>';
     } else if (z) html += '<p><b>' + LABEL[z.jenis] + ':</b> ' + esc(z.alasan) + '</p>';
     else html += '<p class="redup">' + (s === 'libur' ? 'Hari libur karyawan ini.' : s === 'alpa' ? 'Tidak ada absen dan tidak ada izin.' : 'Belum ada data.') + '</p>';
     if (a && (a.check_in_selfie_path || a.check_out_selfie_path)) {
