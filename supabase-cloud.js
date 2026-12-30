@@ -22,16 +22,24 @@
     }
     el.innerHTML = '<section style="max-width:520px;background:white;padding:26px;border:1px solid #ddd;border-radius:16px;box-shadow:0 12px 40px #0001"><h2 style="margin-top:0">Aplikasi Absensi Online</h2><p>' + String(message).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}) + '</p><p>Masuk menggunakan akun admin Supabase terlebih dahulu.</p><a href="koneksi-supabase.html" style="display:inline-block;background:#4f46e5;color:white;padding:12px 16px;border-radius:9px;text-decoration:none">Masuk sebagai admin</a></section>';
   }
+  var statusTimer = null;
   function setStatus(message, bad) {
-    var el = $('cloudSyncStatus');
+    var el = $('cloudSyncToast');
     if (!el) {
-      el = document.createElement('div'); el.id = 'cloudSyncStatus';
-      el.style.cssText = 'position:fixed;right:12px;top:12px;z-index:9998;padding:7px 10px;border-radius:9px;font:12px system-ui,sans-serif;box-shadow:0 2px 12px #0002;max-width:min(90vw,360px)';
+      el = document.createElement('div');
+      el.id = 'cloudSyncToast';
+      el.className = 'toast';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.style.zIndex = '9999';
       document.body.appendChild(el);
     }
+    clearTimeout(statusTimer);
     el.textContent = message;
-    el.style.background = bad ? '#fee2e2' : '#dcfce7';
-    el.style.color = bad ? '#991b1b' : '#166534';
+    el.style.background = bad ? '#991b1b' : '#166534';
+    el.style.color = '#fff';
+    el.classList.add('tampil');
+    statusTimer = setTimeout(function () { el.classList.remove('tampil'); }, bad ? 4500 : 2800);
   }
   function showError(message) {
     lastError = message;
@@ -217,7 +225,6 @@
       var data = await fetchAll();
       if (!data.karyawan.length) throw new Error('Data karyawan kosong di Supabase. Aplikasi dihentikan agar tidak membuat data contoh.');
       var gateEl = $('cloudGate'); if (gateEl) gateEl.remove();
-      setStatus('Terhubung ke Supabase', false);
       var channel = db.channel('absensi-karyawan-live');
       ['employees','attendance','leave_requests','employee_profile_photos','app_settings'].forEach(function(table){
         channel.on('postgres_changes',{event:'*',schema:'public',table:table},function(){
@@ -244,7 +251,7 @@
     timer = setTimeout(async function () {
       if (saving || !queued) return;
       var snapshot = queued; queued = null; saving = true;
-      try { await saveAll(snapshot); lastError = ''; setStatus('Data tersinkron ke Supabase', false); }
+      try { await saveAll(snapshot); lastError = ''; setStatus('Terhubung ke Supabase', false); }
       catch (e) { showError(e.message || String(e)); queued = snapshot; }
       finally { saving = false; if (queued) save(queued); }
     }, 900);
