@@ -3,3 +3,9 @@ verify_jwt = false
 
 [functions.admin-set-employee]
 verify_jwt = true
+
+[functions.employee-attendance]
+verify_jwt = true
+
+[functions.employee-attendance-config]
+verify_jwt = true
