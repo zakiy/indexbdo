@@ -131,12 +131,14 @@
       var x = data.karyawan[i];
       var legacy = Object.assign({}, x); delete legacy._cloudId;
       var legacyId = String(x.id);
-      var payload = {legacy_id:legacyId,name:x.nama || '',position:x.jabatan || '',phone:x.phone || null,active:x.aktif !== false,legacy_data:legacy};
+      var payload = {legacy_id:legacyId,name:x.nama || '',position:x.jabatan || '',active:x.aktif !== false,legacy_data:legacy};
       var e;
       if (employeeId[legacyId]) {
+        if (x.phone && String(x.phone).trim()) payload.phone = String(x.phone).trim();
         e = await db.from('employees').update(payload).eq('id',employeeId[legacyId]);
       } else {
         var newId = uuid();
+        payload.phone = x.phone && String(x.phone).trim() ? String(x.phone).trim() : null;
         e = await db.from('employees').insert(Object.assign({id:newId},payload));
         employeeId[legacyId] = newId;
       }
