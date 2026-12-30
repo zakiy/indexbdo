@@ -77,7 +77,8 @@ async function loadAttendance(employeeId){
 async function loadLeaves(employeeId){
  const {data,error}=await db.from('leave_requests').select('leave_type,start_date,end_date,reason,status,created_at').eq('employee_id',employeeId).order('created_at',{ascending:false}).limit(100);
  if(error){$('leaveList').textContent='Riwayat pengajuan belum dapat dimuat.';return;}
- $('leaveList').innerHTML=data.length?data.map(x=>'<div class="item"><b>'+esc(x.leave_type.toUpperCase())+' · '+esc(date(x.start_date))+' – '+esc(date(x.end_date))+'</b><span class="pill">'+esc(x.status)+'</span><p class="small">'+esc(x.reason||'')+'</p></div>').join(''):'<p class="small">Belum ada pengajuan.</p>';
+ const statusLabel={pending:'Menunggu persetujuan admin',approved:'Disetujui admin',rejected:'Ditolak admin'};
+ $('leaveList').innerHTML=data.length?data.map(x=>'<div class="item"><b>'+esc(x.leave_type.toUpperCase())+' · '+esc(date(x.start_date))+' – '+esc(date(x.end_date))+'</b><span class="pill">'+esc(statusLabel[x.status]||x.status)+'</span><p class="small">'+esc(x.reason||'')+'</p></div>').join(''):'<p class="small">Belum ada pengajuan.</p>';
 }
 function formatTime(value){return value?new Date(value).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}):'--:--';}
 function tickClock(){const now=new Date();$('liveClock').textContent=now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Jakarta'});$('todayDate').textContent=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'});}
