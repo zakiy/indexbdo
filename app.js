@@ -652,9 +652,10 @@ var KONFIG = {
   $('#karyBaru').onclick = function () { formKaryawan(null); };
   $('#shiftBaru').onclick = function () { formShift(null); };
   function formKaryawan(k) {
-    var baru = !k; k = k || { nama: '', jabatan: '', shift: D.shift[0] && D.shift[0].id, pin: '', hariKerja: [1, 2, 3, 4, 5, 6], aktif: true };
+    var baru = !k; k = k || { nama: '', jabatan: '', shift: D.shift[0] && D.shift[0].id, pin: '', phone: '', hariKerja: [1, 2, 3, 4, 5, 6], aktif: true };
     var html = '<label class="label" for="fkNama">Nama lengkap</label><input id="fkNama" value="' + esc(k.nama) + '" maxlength="60" autocomplete="off" required>' +
       '<div class="dua"><div><label class="label" for="fkJab">Jabatan</label><input id="fkJab" value="' + esc(k.jabatan) + '" maxlength="40"></div><div><label class="label" for="fkShift">Shift</label><select id="fkShift">' + D.shift.map(function (s) { return '<option value="' + s.id + '"' + (s.id === k.shift ? ' selected' : '') + '>' + esc(s.nama) + ' (' + s.masuk + ')</option>'; }).join('') + '</select></div></div>' +
+      '<label class="label" for="fkPhone">Nomor HP (untuk login karyawan)</label><input id="fkPhone" value="' + esc(k.phone || '') + '" type="tel" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx">' +
       '<label class="label" for="fkPin">PIN pribadi (4–6 angka, kosongkan = tanpa PIN)</label><input id="fkPin" value="' + esc(k.pin) + '" inputmode="numeric" maxlength="6" autocomplete="off">' +
       '<span class="label" id="fkHariL">Hari kerja</span><div class="hari-kerja" role="group" aria-labelledby="fkHariL">' + [1, 2, 3, 4, 5, 6, 0].map(function (h) { return '<label><input type="checkbox" value="' + h + '"' + (k.hariKerja.indexOf(h) >= 0 ? ' checked' : '') + '><span>' + HARI[h] + '</span></label>'; }).join('') + '</div>' +
       '<label class="label" for="fkFoto">Foto karyawan (opsional, diperkecil otomatis)</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span id="fkPrev">' + avatar(k) + '</span><input type="file" id="fkFoto" accept="image/*" style="flex:1;min-width:0"><button type="button" class="btn" id="fkFotoHapus">Hapus foto</button></div>' +
@@ -679,7 +680,7 @@ var KONFIG = {
     tSimpan.onclick = function (e) {
       e.preventDefault();
       if (aksi[aksi.length - 1].cek() === false) return;
-      k.nama = $('#fkNama').value.trim(); k.jabatan = $('#fkJab').value.trim(); k.shift = $('#fkShift').value; k.pin = $('#fkPin').value.trim();
+      k.nama = $('#fkNama').value.trim(); k.jabatan = $('#fkJab').value.trim(); k.shift = $('#fkShift').value; k.phone = $('#fkPhone').value.trim(); k.pin = $('#fkPin').value.trim();
       k.hariKerja = $$('.hari-kerja input:checked').map(function (c) { return +c.value; }); k.aktif = $('#fkAktif').checked;
       if (fotoBaru) k.foto = fotoBaru; else delete k.foto;
       if (baru) { k.id = 'k' + uid(); k.warna = WARNA_AVATAR[D.karyawan.length % WARNA_AVATAR.length]; k.mulai = kunciTgl(new Date()); D.karyawan.push(k); }
