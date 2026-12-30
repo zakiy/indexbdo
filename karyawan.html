@@ -137,7 +137,7 @@ async function showApp(){
  .on('postgres_changes',{event:'*',schema:'public',table:'attendance',filter:'employee_id=eq.'+profile.employee_id},()=>loadAttendance(profile.employee_id))
  .on('postgres_changes',{event:'*',schema:'public',table:'leave_requests',filter:'employee_id=eq.'+profile.employee_id},()=>loadLeaves(profile.employee_id))
  .subscribe();
- window.addEventListener('focus',()=>loadLeaves(profile.employee_id));
+ window.addEventListener('focus',()=>{loadAttendance(profile.employee_id);loadLeaves(profile.employee_id);});
 }
 function periodKey(value){return value?String(value).slice(0,7):'lainnya';}
 function periodTitle(key){if(key==='lainnya')return'Tanggal tidak tersedia';const d=new Date(key+'-01T00:00:00');return d.toLocaleDateString('id-ID',{month:'long',year:'numeric'});}
@@ -160,8 +160,13 @@ async function loadAttendance(employeeId){
  const {data,error}=await db.from('attendance').select('work_date,check_in,check_out,legacy_data').eq('employee_id',employeeId).gte('work_date',from).order('work_date',{ascending:false});
  if(error){$('attendanceList').textContent='Riwayat belum dapat dimuat.';return;}
  attendanceRows=data||[];
- const open=attendanceRows.find(x=>x.check_in&&!x.check_out&&(Date.now()-new Date(x.check_in).getTime())<20*3600*1000);
- todayRecord=open||attendanceRows.find(x=>x.work_date===today)||null;
+ // Tampilkan absensi kerja terbaru, termasuk yang sudah checkout dan shift lintas tanggal.
+ const recent=attendanceRows.find(x=>{
+  if(!x.check_in)return false;
+  const age=Date.now()-new Date(x.check_in).getTime();
+  return age>=-5*60*1000&&age<24*3600*1000;
+ });
+ todayRecord=recent||attendanceRows.find(x=>x.work_date===today)||null;
  updateAttendanceControls();renderAttendance();
 }
 async function loadLeaves(employeeId){
@@ -207,7 +212,7 @@ function updateAttendanceControls(){
   btn.innerHTML='<span class="att-icon">✓</span><span>Selesai</span><small class="hint">Absensi hari ini lengkap</small>';btn.className='done';btn.disabled=true;return;
  }
  if(todayRecord&&todayRecord.check_in){
-  $('todayStatus').textContent='Absen masuk tercatat pukul '+new Date(todayRecord.check_in).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'. Anda dapat absen pulang.';
+  $('todayStatus').textContent='Absen masuk tercatat pukul '+new Date(todayRecord.check_in).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})+'. Anda dapat absen pulang.';
   btn.innerHTML='<span class="att-icon">↗</span><span>Absen Pulang</span><small class="hint">Catat jam pulang</small>';btn.className='out';btn.disabled=false;return;
  }
  $('todayStatus').textContent='Anda belum melakukan absen masuk hari ini.';
