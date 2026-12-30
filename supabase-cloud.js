@@ -57,7 +57,9 @@
       s === 'ditolak' || s === 'rejected' ? 'rejected' : 'pending';
   }
   function buildData(rows) {
-    var profilePhotoByEmployee = {};\n    (rows.employee_profile_photos || []).forEach(function (p) { profilePhotoByEmployee[p.employee_id] = p.photo_data; });\n    var emp = rows.employees.map(function (r) {
+    var profilePhotoByEmployee = {};
+    (rows.employee_profile_photos || []).forEach(function (p) { profilePhotoByEmployee[p.employee_id] = p.photo_data; });
+    var emp = rows.employees.map(function (r) {
       var x = Object.assign({}, r.legacy_data || {});
       x.id = r.legacy_id || x.id || r.id;
       x.nama = r.name || x.nama || '';
