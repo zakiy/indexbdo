@@ -623,7 +623,7 @@ var KONFIG = {
         } catch(e) { toast('Reset gagal: ' + (e.message || e)); resetButton.disabled = false; }
       });
     };
-    $('#detailHari [data-selfie-path]').forEach(function (button) {
+    $$('#detailHari [data-selfie-path]').forEach(function (button) {
       button.onclick = async function () {
         var target = $('#fotoDetail'), path = button.getAttribute('data-selfie-path');
         if (!target) return;
