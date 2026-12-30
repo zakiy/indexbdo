@@ -83,10 +83,12 @@
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
-      if (!Array.isArray(parsed.karyawan) || !Array.isArray(parsed.absen) || !Array.isArray(parsed.izin)) {
-        throw new Error('Struktur file tidak sesuai: karyawan, absen, dan izin harus berupa array.');
+      // Backup aplikasi dibungkus dalam properti "data"; dukung juga format tanpa pembungkus.
+      const payload = parsed && parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+      if (!Array.isArray(payload.karyawan) || !Array.isArray(payload.absen) || !Array.isArray(payload.izin)) {
+        throw new Error('Struktur file tidak sesuai. Aplikasi mencari data.karyawan, data.absen, dan data.izin (atau karyawan, absen, izin di tingkat teratas).');
       }
-      backup = parsed;
+      backup = payload;
       $('employees').textContent = parsed.karyawan.length;
       $('attendance').textContent = parsed.absen.length;
       $('leaves').textContent = parsed.izin.length;
