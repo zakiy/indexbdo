@@ -856,6 +856,12 @@ var KONFIG = {
     });
   }
   $('#bukaKiosk').onclick = bukaKiosk; $('#bukaKiosk2').onclick = bukaKiosk; $('#tutupKiosk').onclick = tutupKiosk;
+  function logoutAdmin() {
+    if (!window.AbsensiCloud || typeof window.AbsensiCloud.logout !== 'function') { toast('Fitur keluar belum tersedia.'); return; }
+    if (!window.confirm('Keluar dari akun admin sekarang?')) return;
+    window.AbsensiCloud.logout().catch(function (e) { toast('Gagal keluar: ' + (e.message || e)); });
+  }
+  $('#logoutAdmin').onclick = logoutAdmin; $('#logoutAdminMobile').onclick = logoutAdmin;
 
   // ---------- Tema (customizer Maliki Studio, lihat tema.css & tema.js) ----------
   var FONT_OK = ['Plus Jakarta Sans', 'Inter', 'Poppins', 'DM Sans', 'Space Grotesk', 'Nunito'];
