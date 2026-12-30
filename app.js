@@ -566,14 +566,26 @@ var KONFIG = {
       var pulangAwal = a.pulang ? jamDari(a.pulang) : '';
       var tanggalMasukAwal = a.masuk ? kunciTgl(new Date(a.masuk)) : tgl;
       var tanggalPulangAwal = a.pulang ? kunciTgl(new Date(a.pulang)) : tgl;
-      if (!a.pulang && a.jadwal && a.jadwal.masuk && a.jadwal.pulang && keMenit(a.jadwal.pulang) < keMenit(a.jadwal.masuk)) {
+      if (!a.pulang && a.jadwal && a.jadwal.masuk && a.jadwal.pulang && keMenit(a.jadwal.pulang) <= keMenit(a.jadwal.masuk)) {
         var dp = dariKunci(tgl); dp.setDate(dp.getDate()+1); tanggalPulangAwal = kunciTgl(dp);
       }
-      dialog('Edit waktu absensi', '<p><b>' + esc(k.nama) + '</b></p><label for="editTanggalMasuk">Tanggal masuk</label><input id="editTanggalMasuk" type="date" value="' + esc(tanggalMasukAwal) + '" style="width:100%;margin:6px 0"><label for="editJamMasuk">Jam masuk</label><input id="editJamMasuk" type="time" value="' + esc(masukAwal) + '" style="width:100%;margin:6px 0 14px"><label for="editTanggalPulang">Tanggal pulang</label><input id="editTanggalPulang" type="date" value="' + esc(tanggalPulangAwal) + '" style="width:100%;margin:6px 0"><label for="editJamPulang">Jam pulang</label><input id="editJamPulang" type="time" value="' + esc(pulangAwal) + '" style="width:100%;margin:6px 0 8px"><p class="redup" style="font-size:12px">Tanggal masuk dan pulang dapat berbeda. Untuk shift malam, pilih tanggal pagi berikutnya pada bagian tanggal pulang.</p>', [
+      // Kunci koreksi jam pulang sampai waktu akhir shift benar-benar terlewati.
+      var batasPulang = null;
+      if (a.jadwal && a.jadwal.masuk && a.jadwal.pulang) {
+        batasPulang = new Date(tgl + 'T' + a.jadwal.pulang + ':00');
+        if (keMenit(a.jadwal.pulang) <= keMenit(a.jadwal.masuk)) batasPulang.setDate(batasPulang.getDate()+1);
+      }
+      var bolehEditPulang = !!batasPulang && Date.now() >= batasPulang.getTime();
+      var kunciPulang = bolehEditPulang ? '' : ' disabled';
+      var infoPulang = bolehEditPulang
+        ? 'Waktu shift sudah terlewati. Admin dapat mengoreksi tanggal dan jam pulang.'
+        : 'Jam pulang dikunci sampai jadwal pulang (' + esc(a.jadwal && a.jadwal.pulang || 'belum ditentukan') + ') terlewati. Karyawan tetap dapat melakukan absen pulang secara real-time.';
+      dialog('Edit waktu absensi', '<p><b>' + esc(k.nama) + '</b></p><label for="editTanggalMasuk">Tanggal masuk</label><input id="editTanggalMasuk" type="date" value="' + esc(tanggalMasukAwal) + '" style="width:100%;margin:6px 0"><label for="editJamMasuk">Jam masuk</label><input id="editJamMasuk" type="time" value="' + esc(masukAwal) + '" style="width:100%;margin:6px 0 14px"><label for="editTanggalPulang">Tanggal pulang</label><input id="editTanggalPulang" type="date" value="' + esc(tanggalPulangAwal) + '" style="width:100%;margin:6px 0"' + kunciPulang + '><label for="editJamPulang">Jam pulang</label><input id="editJamPulang" type="time" value="' + esc(pulangAwal) + '" style="width:100%;margin:6px 0 8px"' + kunciPulang + '><p class="redup" style="font-size:12px">' + infoPulang + '</p>', [
         {label:'Batal',nilai:null},
         {label:'Simpan perubahan',kelas:'utama',nilai:function(){return {tanggalMasuk:$('#editTanggalMasuk').value,jamMasuk:$('#editJamMasuk').value,tanggalPulang:$('#editTanggalPulang').value,jamPulang:$('#editJamPulang').value};}}
       ]).then(async function(v){
         if (!v) return;
+        if (!bolehEditPulang) { v.jamPulang = pulangAwal; v.tanggalPulang = tanggalPulangAwal; }
         if (v.jamMasuk && (!v.tanggalMasuk || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.jamMasuk)) || v.jamPulang && (!v.tanggalPulang || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.jamPulang))) { toast('Tanggal atau format jam tidak valid.'); return; }
         var masukISO=v.jamMasuk?new Date(v.tanggalMasuk+'T'+v.jamMasuk+':00').toISOString():null;
         var pulangISO=v.jamPulang?new Date(v.tanggalPulang+'T'+v.jamPulang+':00').toISOString():null;
