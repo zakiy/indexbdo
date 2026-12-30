@@ -59,3 +59,50 @@ REVOKE ALL ON FUNCTION public.consume_employee_login_attempt(text) FROM PUBLIC, 
 REVOKE ALL ON FUNCTION public.clear_employee_login_attempts(text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.consume_employee_login_attempt(text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.clear_employee_login_attempts(text) TO service_role;
+
+-- Explicitly allow the employee portal to read only the signed-in employee's records.
+ALTER TABLE public.attendance ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.leave_requests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS employee_portal_attendance_read ON public.attendance;
+CREATE POLICY employee_portal_attendance_read
+ON public.attendance FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid()
+      AND p.role = 'employee'
+      AND p.employee_id = attendance.employee_id
+  )
+);
+
+DROP POLICY IF EXISTS employee_portal_leave_read ON public.leave_requests;
+CREATE POLICY employee_portal_leave_read
+ON public.leave_requests FOR SELECT TO authenticated
+USING (
+  EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid()
+      AND p.role = 'employee'
+      AND p.employee_id = leave_requests.employee_id
+  )
+);
+
+DROP POLICY IF EXISTS employee_portal_leave_insert ON public.leave_requests;
+CREATE POLICY employee_portal_leave_insert
+ON public.leave_requests FOR INSERT TO authenticated
+WITH CHECK (
+  status = 'pending'
+  AND EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid()
+      AND p.role = 'employee'
+      AND p.employee_id = leave_requests.employee_id
+  )
+);
+
+DROP POLICY IF EXISTS employee_portal_profile_read ON public.profiles;
+CREATE POLICY employee_portal_profile_read
+ON public.profiles FOR SELECT TO authenticated
+USING (id = auth.uid());
