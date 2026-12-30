@@ -3,10 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#4f46e5">
+<meta name="theme-color" content="#000000">
+<script src="tema.js"></script>
+<script>(function(){var m=(window.TEMA&&TEMA.mode)||"terang";if(m==="auto")m=matchMedia("(prefers-color-scheme: dark)").matches?"gelap":"terang";document.documentElement.setAttribute("data-mode",m);})();</script>
+<link rel="stylesheet" href="tema.css">
 <title>Login Karyawan — Absensi</title>
 <style>
-:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#172033;background:#f3f5fb;--brand:#4f46e5;--muted:#64748b;--line:#e5e7eb}
+:root{font-family:var(--tema-font,system-ui,sans-serif);color:var(--teks,#172033);background:var(--latar,#f3f5fb);--brand:var(--tema-utama,#4f46e5);--muted:var(--redup,#64748b);--line:var(--garis,#e5e7eb)}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:24px 16px 48px;background:radial-gradient(100% 45% at 50% 0%,#e9eaff,#f3f5fb 72%)}
 .shell{width:min(100%,920px);margin:0 auto}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}.brand{display:flex;align-items:center;gap:12px}.logo{width:44px;height:44px;border-radius:14px;background:var(--brand);color:white;display:grid;place-items:center;font-size:22px;font-weight:800}.brand b{display:block;font-size:16px}.brand small{color:var(--muted)}
 h1{font-size:clamp(24px,4vw,30px);margin:0 0 5px}h2{font-size:17px;margin:0 0 12px}p{color:var(--muted);line-height:1.5;margin:0}
@@ -23,6 +26,27 @@ h1{font-size:clamp(24px,4vw,30px);margin:0 0 5px}h2{font-size:17px;margin:0 0 12
 label{display:block;font-weight:650;margin:14px 0 7px}input,select,textarea{font:inherit;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#172033}button{font:inherit;width:100%;padding:13px;border:0;border-radius:11px;background:var(--brand);color:white;font-weight:750;margin-top:14px;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.logout{width:auto!important;margin:0!important;padding:10px 15px!important;background:#fff!important;color:#334155!important;border:1px solid var(--line)!important}
 .login-card{width:min(100%,480px);margin:8vh auto}.login-card h1{font-size:26px}.login-card button{margin-top:20px}
 @media(max-width:680px){body{padding:14px 12px 32px}.hero{grid-template-columns:1fr;padding:20px 14px}.card{padding:18px;border-radius:17px}.ring-wrap{width:190px;height:190px}#attendanceAction{width:150px;height:150px}.top{margin-bottom:16px}.brand small{font-size:12px}}
+
+/* Sinkron tema dengan dashboard admin */
+body{font-family:var(--tema-font,system-ui,sans-serif);color:var(--teks);background:var(--latar)}
+.card,.stat,.tabs button,.logout{background:var(--kartu);color:var(--teks);border-color:var(--garis);box-shadow:var(--bayang,0 8px 28px #1720330b)}
+.hero{background:radial-gradient(120% 80% at 50% 0%,var(--utama-lembut),var(--kartu) 72%)}
+.clock{color:var(--teks)}
+input,select,textarea{background:var(--kartu);color:var(--teks);border-color:var(--garis)}
+button{font-family:var(--tema-font,system-ui,sans-serif)}
+#attendanceAction{background:var(--utama);color:var(--isi-utama,#fff);box-shadow:0 18px 35px color-mix(in srgb,var(--utama) 38%,transparent),inset 0 -6px 0 #0002}
+#attendanceAction:before{border-color:var(--utama)}
+#attendanceAction.out{background:var(--teks);color:var(--kartu)}
+#attendanceAction.done{background:var(--s-hadir,#16a34a);color:#fff}
+.ring .track{stroke:var(--garis)}
+.ring .progress{stroke:var(--utama)}
+.camera{display:block;width:100%;max-height:360px;aspect-ratio:4/3;object-fit:cover;border:1px solid var(--garis);border-radius:var(--r,18px);margin:12px 0 4px;background:#080808}
+.camera[hidden]{display:none}
+.camera-btn{background:var(--lembut)!important;color:var(--teks)!important;border:1px solid var(--garis)!important}
+.check{background:var(--lembut);color:var(--redup)}
+.check.good{background:color-mix(in srgb,var(--s-hadir,#16a34a) 15%,var(--kartu));color:var(--s-hadir-t,#15803d)}
+.tabs button.active{background:var(--utama);color:var(--isi-utama,#fff);border-color:var(--utama)}
+.pill{background:var(--utama-lembut);color:var(--utama-teks)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
@@ -30,9 +54,11 @@ label{display:block;font-weight:650;margin:14px 0 7px}input,select,textarea{font
 <main><section id="login" class="card login-card"><h1>Absensi Karyawan</h1><p>Masuk menggunakan nomor HP dan PIN yang diberikan admin.</p><form id="loginForm"><label for="phone">Nomor HP</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx" required><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="current-password" required><button id="loginBtn">Masuk</button></form><p id="loginMsg" class="small message" role="status"></p></section><section id="app" class="shell">
 <header class="top"><div class="brand"><span class="logo">✓</span><div><b>Absensi Karyawan</b><small>Portal kehadiran pribadi</small></div></div><button id="logout" class="logout">Keluar</button></header>
 <div class="card hero"><div class="hero-main"><p id="todayDate" class="today">Memuat tanggal…</p><div id="liveClock" class="clock">--:--:--</div><p id="todayStatus" class="statusline">Memeriksa status absensi…</p>
+
+</div>
+<div><h2 id="greeting">Halo</h2><p>Aktifkan kamera, posisikan wajah di dalam frame, lalu tekan tombol absen tepat di bawah foto.</p><button type="button" id="cameraStart" class="camera-btn">Aktifkan kamera selfie</button><video id="camera" class="camera" autoplay playsinline muted hidden></video>
 <div class="ring-wrap"><svg class="ring" viewBox="0 0 220 220" aria-hidden="true"><circle class="track" cx="110" cy="110" r="102"/><circle class="progress" cx="110" cy="110" r="102"/></svg><button type="button" id="attendanceAction" disabled><span class="att-icon">↘</span><span>Memuat…</span><small class="hint">Mohon tunggu</small></button></div>
-<div class="checks"><span id="gpsCheck" class="check">Lokasi GPS</span><span id="selfieCheck" class="check">Selfie</span></div><p id="attendanceMsg" class="small message" role="status"></p></div>
-<div><h2 id="greeting">Halo</h2><p>Gunakan tombol absensi untuk mencatat kehadiran Anda. Pastikan GPS dan kamera diizinkan jika diminta oleh kantor.</p><button type="button" id="cameraStart" class="camera-btn">Aktifkan kamera selfie</button><video id="camera" class="camera" autoplay playsinline muted hidden></video>
+<div class="checks"><span id="gpsCheck" class="check">Lokasi GPS</span><span id="selfieCheck" class="check">Selfie</span></div><p id="attendanceMsg" class="small message" role="status"></p>
 <div class="stats"><div class="stat"><small>Jam masuk</small><b id="checkInTime">--:--</b></div><div class="stat"><small>Jam pulang</small><b id="checkOutTime">--:--</b></div></div></div></div>
 <div class="tabs"><button data-tab="attendance" class="active">Riwayat absensi</button><button data-tab="leave">Pengajuan izin</button></div>
 <div id="attendance" class="card"><h2>Riwayat absensi</h2><div id="attendanceList"><p class="small">Memuat data…</p></div></div>
