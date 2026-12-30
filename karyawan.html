@@ -85,7 +85,7 @@ async function loadEmployeeProfile(id, fallbackName){
   if(error||!data)return;
   const name=data.name||fallbackName||'Karyawan';
   $('greeting').textContent='Halo, '+name;
-  $('employeeInitials').textContent=name.trim().split(/\\s+/).slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase()||'?';
+  $('employeeInitials').textContent=name.trim().split(/\s+/).slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase()||'?';
   const photo=data.legacy_data&&data.legacy_data.foto;
   if(typeof photo==='string'&&photo){const img=$('employeePhoto');img.onload=()=>{img.hidden=false;$('employeeInitials').hidden=true;};img.onerror=()=>{img.hidden=true;$('employeeInitials').hidden=false;};img.src=photo;}
  }catch(e){console.warn('Foto profil karyawan belum dapat dimuat',e);}
