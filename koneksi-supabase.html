@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#4f46e5">
+<title>Pemeriksaan Koneksi Absensi</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#172033;background:#f4f6fb}
+body{margin:0;padding:24px;min-height:100vh;display:grid;place-items:center}
+main{width:min(100%,620px);background:white;border:1px solid #e5e7eb;border-radius:18px;padding:24px;box-sizing:border-box;box-shadow:0 12px 36px #17203312}
+h1{font-size:22px;margin:0 0 8px}p{line-height:1.55;color:#536078}
+input,button{font:inherit;border-radius:10px;padding:12px;border:1px solid #cbd5e1}
+input{width:100%;box-sizing:border-box;margin:8px 0}
+button{background:#4f46e5;color:white;border:0;font-weight:650;cursor:pointer;margin:8px 6px 8px 0}
+button.secondary{background:#e9ecf5;color:#26324a}
+button:disabled{opacity:.55;cursor:wait}
+.status{white-space:pre-wrap;background:#f1f5f9;border-radius:10px;padding:14px;margin-top:16px;color:#253149}
+.good{background:#ecfdf5;color:#065f46}.bad{background:#fef2f2;color:#991b1b}
+table{border-collapse:collapse;width:100%;margin-top:14px}td,th{text-align:left;padding:10px;border-bottom:1px solid #e5e7eb}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.small{font-size:13px;color:#64748b}
+</style>
+</head>
+<body>
+<main>
+<h1>Pemeriksaan Koneksi Supabase</h1>
+<p>Halaman ini hanya menguji login admin dan membaca jumlah data di database. Tidak mengubah, menghapus, atau mengimpor data.</p>
+<section id="login">
+<label for="email">Email admin</label>
+<input id="email" type="email" autocomplete="email" placeholder="Email admin yang terdaftar">
+<button id="send">Kirim tautan login</button>
+</section>
+<section id="session" hidden>
+<p id="who"></p>
+<button id="check">Periksa koneksi dan data</button>
+<button id="logout" class="secondary">Keluar</button>
+<table aria-label="Jumlah data">
+<thead><tr><th>Tabel</th><th>Jumlah</th></tr></thead>
+<tbody id="counts"><tr><td colspan="2">Belum diperiksa</td></tr></tbody>
+</table>
+</section>
+<div id="status" class="status" role="status">Memeriksa sesi login…</div>
+<p class="small">Jika login dilakukan melalui halaman ini, tautan email diarahkan ke alamat utama aplikasi yang sudah didaftarkan di Supabase.</p>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+  'use strict';
+  var URL='https://rzfijgcqwnybndnayubm.supabase.co';
+  var KEY='sb_publishable_gXgmCqybte5HrkL3M46mVQ_PziyY5OM';
+  var db=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  var $=function(id){return document.getElementById(id);};
+  function status(msg,kind){$('status').textContent=msg;$('status').className='status '+(kind||'');}
+  async function tampilkanSesi(){
+    var result=await db.auth.getSession();
+    if(result.error){status('Gagal membaca sesi: '+result.error.message,'bad');return;}
+    var session=result.data.session;
+    $('login').hidden=!!session;
+    $('session').hidden=!session;
+    if(session){$('who').textContent='Login sebagai '+(session.user.email||'akun terverifikasi')+'.';status('Sesi login ditemukan. Tekan “Periksa koneksi dan data”.','good');}
+    else status('Belum login. Masukkan email admin untuk menerima tautan login.');
+  }
+  $('send').onclick=async function(){
+    var email=$('email').value.trim();
+    if(!email){status('Masukkan email admin terlebih dahulu.','bad');return;}
+    $('send').disabled=true;status('Meminta tautan login…');
+    var r=await db.auth.signInWithOtp({email:email,options:{emailRedirectTo:location.origin+'/',shouldCreateUser:false}});
+    $('send').disabled=false;
+    if(r.error){status('Gagal meminta tautan: '+r.error.message,'bad');return;}
+    status('Permintaan tautan login berhasil. Buka email, klik tautannya di browser ini, lalu buka kembali halaman pemeriksaan ini.');
+  };
+  $('check').onclick=async function(){
+    $('check').disabled=true;status('Memeriksa akun dan membaca jumlah data…');
+    try{
+      var u=await db.auth.getUser();
+      if(u.error||!u.data.user)throw new Error(u.error?u.error.message:'Sesi login tidak ditemukan.');
+      var p=await db.from('profiles').select('id,full_name,role').eq('id',u.data.user.id).maybeSingle();
+      if(p.error)throw new Error('Gagal membaca profil: '+p.error.message);
+      if(!p.data)throw new Error('Profil akun belum ditemukan di tabel profiles. Jangan lanjutkan integrasi sebelum profil diperiksa.');
+      if(p.data.role!=='admin')throw new Error('Akun berhasil login, tetapi role pada profiles bukan admin.');
+      $('who').textContent='Terverifikasi: '+(p.data.full_name||u.data.user.email)+' — role admin.';
+      var tables=[['Karyawan','employees'],['Absensi','attendance'],['Pengajuan izin','leave_requests'],['Pengaturan','app_settings']];
+      var rows=[];
+      for(var i=0;i<tables.length;i++){
+        var q=await db.from(tables[i][1]).select('id',{count:'exact',head:true});
+        if(q.error)throw new Error('Gagal membaca '+tables[i][1]+': '+q.error.message);
+        rows.push('<tr><td>'+tables[i][0]+'</td><td>'+(q.count==null?'—':q.count)+'</td></tr>');
+      }
+      $('counts').innerHTML=rows.join('');
+      status('BERHASIL: login, profil admin, dan akses baca Supabase terverifikasi. Data tidak diubah.','good');
+    }catch(e){status('Pemeriksaan belum berhasil: '+e.message,'bad');}
+    finally{$('check').disabled=false;}
+  };
+  $('logout').onclick=async function(){var r=await db.auth.signOut();if(r.error)status('Gagal keluar: '+r.error.message,'bad');await tampilkanSesi();};
+  db.auth.onAuthStateChange(function(){setTimeout(tampilkanSesi,0);});
+  tampilkanSesi();
+})();
+</script>
+</body>
+</html>
