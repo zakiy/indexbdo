@@ -931,6 +931,15 @@ var KONFIG = {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });
   }
 
+  window.addEventListener('absensi-cloud-refresh', function (event) {
+    if (!event.detail || !Array.isArray(event.detail.karyawan)) return;
+    D = event.detail;
+    window.__ABSENSI_CLOUD_DATA = D;
+    try { localStorage.setItem(KUNCI, JSON.stringify(D)); } catch (e) { }
+    renderSemua();
+    toast('Data terbaru dari server sudah diperbarui');
+  });
+
   // ---------- Mulai: data harus dimuat dari Supabase admin ----------
   window.AbsensiCloud.start().then(function (cloudData) {
     if (!cloudData) return;
