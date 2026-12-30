@@ -114,6 +114,7 @@ var KONFIG = {
 
   var D;
   function muat() {
+    if (window.__ABSENSI_CLOUD_DATA) { D = window.__ABSENSI_CLOUD_DATA; return; }
     var s = null;
     try { s = JSON.parse(localStorage.getItem(KUNCI)); } catch (e) { s = null; }
     if (!s || typeof s !== 'object') { D = dataContoh(); simpan(); return; }
@@ -126,6 +127,7 @@ var KONFIG = {
   function simpan() {
     try { localStorage.setItem(KUNCI, JSON.stringify(D)); }
     catch (e) { toast('Penyimpanan penuh — backup lalu hapus data lama'); }
+    if (window.AbsensiCloud && window.__ABSENSI_CLOUD_DATA) window.AbsensiCloud.save(D);
   }
   function perangkat() { try { return localStorage.getItem(KUNCI_PERANGKAT); } catch (e) { return null; } }
   function setPerangkat(id) { try { localStorage.setItem(KUNCI_PERANGKAT, id); } catch (e) { } }
@@ -929,117 +931,18 @@ var KONFIG = {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });
   }
 
-  // ---------- Mulai ----------
-  muat();
-  $$('[data-tema-nama]').forEach(function (e) { e.textContent = NAMA_TEMA; });
-  pasangLogo();
-  detik();
-  var awalHal = (location.hash || '').slice(1);
-  if (awalHal === 'kiosk') { buka('absen'); bukaKiosk(); }
-  else buka(['absen', 'kalender', 'rekap', 'izin', 'karyawan', 'atur'].indexOf(awalHal) >= 0 ? awalHal : 'absen');
-  tandaiBagian(); hitungTeksBagian();
+  // ---------- Mulai: data harus dimuat dari Supabase admin ----------
+  window.AbsensiCloud.start().then(function (cloudData) {
+    if (!cloudData) return;
+    window.__ABSENSI_CLOUD_DATA = cloudData;
+    muat();
+    $$('[data-tema-nama]').forEach(function (e) { e.textContent = NAMA_TEMA; });
+    pasangLogo();
+    detik();
+    var awalHal = (location.hash || '').slice(1);
+    if (awalHal === 'kiosk') { buka('absen'); bukaKiosk(); }
+    else buka(['absen', 'kalender', 'rekap', 'izin', 'karyawan', 'atur'].indexOf(awalHal) >= 0 ? awalHal : 'absen');
+    tandaiBagian(); hitungTeksBagian();
+  }).catch(function (e) { console.error('Aplikasi tidak dapat memuat data cloud:', e); });
 })();
 
-// === SINKRONISASI LIVE KE GITHUB ===
-const GH_OWNER = 'zakiy';
-const GH_REPO = 'indexbdo';
-const GH_FILE = 'settings.json';
-
-function simpanToken() {
-  const input = document.getElementById('github-token');
-  const token = input ? input.value.trim() : '';
-  if (!token) return alert('Masukkan token terlebih dahulu!');
-  
-  localStorage.setItem('gh_sync_token', token);
-  input.value = '';
-  alert('Token berhasil disimpan! Perangkat ini sekarang bisa mengirim perubahan.');
-}
-
-async function kirimKeGitHub() {
-  const token = localStorage.getItem('gh_sync_token');
-  if (!token) return;
-
-  const semuaData = {};
-  for (let i = 0; i < localStorage.length; i++) {
-    const key = localStorage.key(i);
-    if (key !== 'gh_sync_token') {
-      semuaData[key] = localStorage.getItem(key);
-    }
-  }
-
-  const endpointApi = ['https:/', 'https://github.com', 'repos', GH_OWNER, GH_REPO, 'contents', GH_FILE].join('/');
-
-  try {
-    const resGet = await fetch(endpointApi, {
-      headers: { Authorization: 'Bearer ' + token }
-    });
-    const fileData = await resGet.json();
-
-    const contentBase64 = btoa(unescape(encodeURIComponent(JSON.stringify(semuaData, null, 2))));
-
-    const resPut = await fetch(endpointApi, {
-      method: 'PUT',
-      headers: {
-        Authorization: 'Bearer ' + token,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        message: 'Auto-update pengaturan web',
-        content: contentBase64,
-        sha: fileData.sha
-      })
-    });
-
-    if (resPut.ok) {
-      console.log('Data berhasil disinkronkan ke GitHub!');
-    } else {
-      console.error('Gagal update ke GitHub:', await resPut.text());
-    }
-  } catch (err) {
-    console.error('Gagal mengirim ke GitHub:', err);
-  }
-}
-
-let terakhirUpdate = '';
-
-async function cekUpdateDariGitHub(manual = false) {
-  const endpointRaw = ['https:/', 'https://githubusercontent.com', GH_OWNER, GH_REPO, 'main', GH_FILE].join('/') + '?t=' + Date.now();
-
-  try {
-    const res = await fetch(endpointRaw);
-    if (!res.ok) return;
-
-    const teksBaru = await res.text();
-    if (teksBaru && teksBaru !== terakhirUpdate) {
-      terakhirUpdate = teksBaru;
-      const dataBaru = JSON.parse(teksBaru);
-
-      let adaPerubahan = false;
-      for (const key in dataBaru) {
-        if (localStorage.getItem(key) !== dataBaru[key]) {
-          localStorage.setItem(key, dataBaru[key]);
-          adaPerubahan = true;
-        }
-      }
-
-      if (adaPerubahan) {
-        if (manual) alert('Data berhasil diperbarui!');
-        location.reload();
-      } else if (manual) {
-        alert('Data sudah paling baru.');
-      }
-    }
-  } catch (err) {
-    console.error('Gagal mengecek pembaruan:', err);
-  }
-}
-
-document.querySelectorAll('#hal-atur button.utama').forEach(btn => {
-  btn.addEventListener('click', () => {
-    if (btn.textContent.trim() === 'Simpan') {
-      setTimeout(kirimKeGitHub, 800);
-    }
-  });
-});
-
-setInterval(() => cekUpdateDariGitHub(false), 20000);
