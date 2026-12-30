@@ -27,7 +27,7 @@ label{display:block;font-weight:650;margin:14px 0 7px}input,select,textarea{font
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-<main><section id="app" class="shell">
+<main><section id="login" class="card login-card"><h1>Absensi Karyawan</h1><p>Masuk menggunakan nomor HP dan PIN yang diberikan admin.</p><form id="loginForm"><label for="phone">Nomor HP</label><input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="08xxxxxxxxxx" required><label for="pin">PIN</label><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="current-password" required><button id="loginBtn">Masuk</button></form><p id="loginMsg" class="small message" role="status"></p></section><section id="app" class="shell">
 <header class="top"><div class="brand"><span class="logo">✓</span><div><b>Absensi Karyawan</b><small>Portal kehadiran pribadi</small></div></div><button id="logout" class="logout">Keluar</button></header>
 <div class="card hero"><div class="hero-main"><p id="todayDate" class="today">Memuat tanggal…</p><div id="liveClock" class="clock">--:--:--</div><p id="todayStatus" class="statusline">Memeriksa status absensi…</p>
 <div class="ring-wrap"><svg class="ring" viewBox="0 0 220 220" aria-hidden="true"><circle class="track" cx="110" cy="110" r="102"/><circle class="progress" cx="110" cy="110" r="102"/></svg><button type="button" id="attendanceAction" disabled><span class="att-icon">↘</span><span>Memuat…</span><small class="hint">Mohon tunggu</small></button></div>
