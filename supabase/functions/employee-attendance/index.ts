@@ -56,8 +56,17 @@ Deno.serve(async(req)=>{
   const overnight=start!==null&&end!==null&&end<start;
   const workDate=overnight&&minuteNow<=end?(()=>{const d=new Date(nowJakarta);d.setDate(d.getDate()-1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");})():jakartaDate();
   const now=new Date().toISOString(),gps=hasCoords?{lat,lng,distance_m:distance}:null;
-  const {data:existing,error:readError}=await admin.from("attendance").select("id,legacy_id,check_in,check_out,legacy_data").eq("employee_id",employee.id).eq("work_date",workDate).maybeSingle();
+  let {data:existing,error:readError}=await admin.from("attendance").select("id,legacy_id,check_in,check_out,legacy_data").eq("employee_id",employee.id).eq("work_date",workDate).maybeSingle();
   if(readError)throw readError;
+  // If an overnight employee checks out a little after the scheduled end (e.g. 05:01),
+  // keep checkout attached to yesterday's still-open shift instead of today's date.
+  if(action==="check_out"&&overnight&&(!existing||!existing.check_in||existing.check_out)){
+    const prev=new Date(nowJakarta);prev.setDate(prev.getDate()-1);
+    const prevDate=prev.getFullYear()+"-"+String(prev.getMonth()+1).padStart(2,"0")+"-"+String(prev.getDate()).padStart(2,"0");
+    const prior=await admin.from("attendance").select("id,legacy_id,check_in,check_out,legacy_data").eq("employee_id",employee.id).eq("work_date",prevDate).maybeSingle();
+    if(prior.error)throw prior.error;
+    if(prior.data?.check_in&&!prior.data.check_out){existing=prior.data;workDate=prevDate;}
+  }
   if(action==="check_in"&&existing?.check_in)return out(409,{error:"Absensi masuk hari ini sudah tercatat."});
   if(action==="check_out"&&!existing?.check_in)return out(409,{error:"Anda belum melakukan absen masuk hari ini."});
   if(action==="check_out"&&existing.check_out)return out(409,{error:"Absensi pulang hari ini sudah tercatat."});
