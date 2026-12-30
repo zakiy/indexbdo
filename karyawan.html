@@ -77,7 +77,7 @@ const db=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRef
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=s=>s?new Date(s+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-';
-let employeeId=null, portalSettings={kantor:{},selfie:{}}, todayRecord=null, cameraStream=null, attendanceRows=[], leaveRows=[], attendanceMonth=null, leaveMonth=null, pendingProfilePhoto=null;
+let employeeId=null, portalSettings={kantor:{},selfie:{},shift:null}, todayRecord=null, cameraStream=null, attendanceRows=[], leaveRows=[], attendanceMonth=null, leaveMonth=null, pendingProfilePhoto=null;
 function message(id,text,kind){$(id).textContent=text;$(id).className=kind||'small';}
 async function loadEmployeeProfile(id, fallbackName){
  try{
@@ -128,7 +128,7 @@ async function showApp(){
  employeeId=profile.employee_id;
  const cfg=await db.functions.invoke('employee-attendance-config',{body:{}});
  if(cfg.error||!cfg.data||!cfg.data.ok){message('loginMsg','Pengaturan absensi belum dapat dimuat. Periksa koneksi lalu login kembali.','error');return;}
- portalSettings={kantor:cfg.data.kantor||{},selfie:cfg.data.selfie||{}};
+ portalSettings={kantor:cfg.data.kantor||{},selfie:cfg.data.selfie||{},shift:cfg.data.shift||null};
  $('login').style.display='none';$('app').style.display='block';$('greeting').textContent='Halo, '+(profile.full_name||'Karyawan');await loadEmployeeProfile(profile.employee_id,profile.full_name);
  const needsSelfie=!!(portalSettings.selfie.pakai||portalSettings.selfie.wajib);
  $('cameraStart').hidden=!needsSelfie;tickClock();setInterval(tickClock,1000);
@@ -154,10 +154,14 @@ function renderAttendance(){
  $('attendanceList').innerHTML='<div class="period-list">'+groups.map(g=>'<button type="button" class="period-folder" data-period="'+esc(g.key)+'"><span class="period-folder-main"><span class="period-folder-icon">📁</span><span><b>'+esc(periodTitle(g.key))+'</b><small>Riwayat absensi periode ini</small></span></span><span class="period-count">'+g.rows.length+' hari ›</span></button>').join('')+'</div>';
 }
 async function loadAttendance(employeeId){
- const {data,error}=await db.from('attendance').select('work_date,check_in,check_out').eq('employee_id',employeeId).order('work_date',{ascending:false});
+ const today=todayJakarta();
+ const d=new Date(today+'T12:00:00+07:00');d.setDate(d.getDate()-2);
+ const from=d.toISOString().slice(0,10);
+ const {data,error}=await db.from('attendance').select('work_date,check_in,check_out').eq('employee_id',employeeId).gte('work_date',from).order('work_date',{ascending:false});
  if(error){$('attendanceList').textContent='Riwayat belum dapat dimuat.';return;}
  attendanceRows=data||[];
- todayRecord=attendanceRows.find(x=>x.work_date===todayJakarta())||null;
+ const open=attendanceRows.find(x=>x.check_in&&!x.check_out&&(Date.now()-new Date(x.check_in).getTime())<20*3600*1000);
+ todayRecord=open||attendanceRows.find(x=>x.work_date===today)||null;
  updateAttendanceControls();renderAttendance();
 }
 async function loadLeaves(employeeId){
@@ -198,7 +202,7 @@ function updateAttendanceControls(){
  const btn=$('attendanceAction');
  if(!btn)return;
  if(todayRecord&&todayRecord.check_out){
-  $('todayStatus').textContent='Absensi hari ini sudah lengkap. Terima kasih.';
+  $('todayStatus').textContent='Absensi periode kerja ini sudah lengkap. Terima kasih.';
   btn.innerHTML='<span class="att-icon">✓</span><span>Selesai</span><small class="hint">Absensi hari ini lengkap</small>';btn.className='done';btn.disabled=true;return;
  }
  if(todayRecord&&todayRecord.check_in){
