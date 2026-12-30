@@ -14,7 +14,7 @@ label{display:block;font-weight:650;margin:16px 0 7px}
 input,select,textarea,button{font:inherit;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px}
 button{background:#4f46e5;color:white;border:0;font-weight:700;margin-top:16px;cursor:pointer}
 button.secondary{background:#eef2ff;color:#3730a3}
-.small{font-size:13px;color:#64748b}.error{color:#b91c1c}.success{color:#166534}
+.small{font-size:13px;color:#64748b}.camera{width:100%;max-height:320px;background:#0f172a;border-radius:12px;object-fit:cover;margin-top:10px}.action-card{padding:14px;margin:14px 0;border:1px solid #dbe3f0;border-radius:14px;background:#f8faff}.action-card button{margin-top:8px}.error{color:#b91c1c}.success{color:#166534}
 #app{display:none}.item{padding:12px 0;border-bottom:1px solid #e5e7eb}.item b{display:block}.pill{font-size:12px;background:#eef2ff;padding:3px 8px;border-radius:99px}
 nav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}nav button{width:auto;margin:0;padding:9px 12px}
 </style>
@@ -33,6 +33,14 @@ nav{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}nav button{width:auto;marg
 </section>
 <section id="app">
 <h1 id="greeting">Halo</h1><p>Ini adalah data absensi dan pengajuan izin akun Anda.</p>
+<section id="mobileAttendance" class="action-card">
+<h2>Absensi hari ini</h2><p id="todayStatus" class="small">Memeriksa status absensi…</p>
+<button type="button" id="cameraStart" class="secondary">Aktifkan kamera selfie</button>
+<video id="camera" class="camera" autoplay playsinline muted hidden></video>
+<button type="button" id="attendanceAction" disabled>Memuat…</button>
+<p id="attendanceMsg" class="small" role="status"></p>
+<p class="small">Absensi menggunakan lokasi GPS kantor dan selfie sesuai pengaturan admin. Pastikan izin kamera dan lokasi di browser diaktifkan.</p>
+</section>
 <nav><button data-tab="attendance">Riwayat absensi</button><button data-tab="leave">Pengajuan izin</button><button id="logout" class="secondary">Keluar</button></nav>
 <div id="attendance">
 <h2>Riwayat absensi</h2><div id="attendanceList"><p class="small">Memuat data…</p></div>
@@ -60,13 +68,19 @@ const db=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRef
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=s=>s?new Date(s+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-';
+let employeeId=null, portalSettings={kantor:{},selfie:{}}, todayRecord=null, cameraStream=null;
 function message(id,text,kind){$(id).textContent=text;$(id).className=kind||'small';}
 async function showApp(){
  const {data:{user}}=await db.auth.getUser();
  if(!user)return;
  const {data:profile,error}=await db.from('profiles').select('full_name,role,employee_id').eq('id',user.id).maybeSingle();
  if(error||!profile||profile.role!=='employee'||!profile.employee_id){message('loginMsg','Sesi aktif bukan akun karyawan. Masukkan nomor HP dan PIN karyawan untuk melanjutkan.','error');return;}
+ employeeId=profile.employee_id;
+ const cfg=await db.functions.invoke('employee-attendance-config',{body:{}});
+ if(!cfg.error) portalSettings={kantor:cfg.data.kantor||{},selfie:cfg.data.selfie||{}};
  $('login').style.display='none';$('app').style.display='block';$('greeting').textContent='Halo, '+(profile.full_name||'Karyawan');
+ const needsSelfie=!!(portalSettings.selfie.pakai||portalSettings.selfie.wajib);
+ $('cameraStart').hidden=!needsSelfie;
  await loadAttendance(profile.employee_id);await loadLeaves(profile.employee_id);
  db.channel('employee-portal-'+profile.employee_id)
  .on('postgres_changes',{event:'*',schema:'public',table:'attendance',filter:'employee_id=eq.'+profile.employee_id},()=>loadAttendance(profile.employee_id))
@@ -76,6 +90,8 @@ async function showApp(){
 async function loadAttendance(employeeId){
  const {data,error}=await db.from('attendance').select('work_date,check_in,check_out').eq('employee_id',employeeId).order('work_date',{ascending:false}).limit(100);
  if(error){$('attendanceList').textContent='Riwayat belum dapat dimuat.';return;}
+ todayRecord=data.find(x=>x.work_date===todayJakarta())||null;
+ updateAttendanceControls();
  $('attendanceList').innerHTML=data.length?data.map(x=>'<div class="item"><b>'+esc(date(x.work_date))+'</b><span class="small">Masuk: '+esc(x.check_in?new Date(x.check_in).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'-')+' · Pulang: '+esc(x.check_out?new Date(x.check_out).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'-')+'</span></div>').join(''):'<p class="small">Belum ada riwayat absensi.</p>';
 }
 async function loadLeaves(employeeId){
@@ -83,6 +99,72 @@ async function loadLeaves(employeeId){
  if(error){$('leaveList').textContent='Riwayat pengajuan belum dapat dimuat.';return;}
  $('leaveList').innerHTML=data.length?data.map(x=>'<div class="item"><b>'+esc(x.leave_type.toUpperCase())+' · '+esc(date(x.start_date))+' – '+esc(date(x.end_date))+'</b><span class="pill">'+esc(x.status)+'</span><p class="small">'+esc(x.reason||'')+'</p></div>').join(''):'<p class="small">Belum ada pengajuan.</p>';
 }
+function todayJakarta(){
+ const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date());
+ const p={};parts.forEach(x=>p[x.type]=x.value);return p.year+'-'+p.month+'-'+p.day;
+}
+function updateAttendanceControls(){
+ const btn=$('attendanceAction');
+ if(!btn)return;
+ if(todayRecord&&todayRecord.check_out){
+  $('todayStatus').textContent='Absensi hari ini sudah lengkap. Terima kasih.';
+  btn.textContent='Absensi selesai';btn.disabled=true;return;
+ }
+ if(todayRecord&&todayRecord.check_in){
+  $('todayStatus').textContent='Absen masuk tercatat pukul '+new Date(todayRecord.check_in).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'})+'. Anda dapat absen pulang.';
+  btn.textContent='Absen Pulang';btn.disabled=false;return;
+ }
+ $('todayStatus').textContent='Anda belum melakukan absen masuk hari ini.';
+ btn.textContent='Absen Masuk';btn.disabled=false;
+}
+async function startCamera(){
+ try{
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('Browser tidak mendukung kamera. Gunakan Chrome atau Safari terbaru.');
+  if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());
+  cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+  $('camera').srcObject=cameraStream;$('camera').hidden=false;
+  message('attendanceMsg','Kamera aktif. Posisikan wajah dengan jelas, lalu tekan tombol absen.','success');
+ }catch(e){message('attendanceMsg',e.message||'Kamera tidak dapat diaktifkan.','error');}
+}
+function getGps(){
+ return new Promise((resolve,reject)=>{
+  if(!navigator.geolocation)return reject(new Error('Browser tidak mendukung GPS.'));
+  navigator.geolocation.getCurrentPosition(
+   p=>resolve({lat:p.coords.latitude,lng:p.coords.longitude}),
+   e=>reject(new Error(e.code===1?'Izin lokasi ditolak. Aktifkan izin lokasi browser.':e.code===2?'Lokasi tidak dapat ditemukan. Aktifkan GPS.':'Pengambilan lokasi terlalu lama. Coba lagi.')),
+   {enableHighAccuracy:true,timeout:20000,maximumAge:0}
+  );
+ });
+}
+function captureSelfie(){
+ const video=$('camera');
+ if(!cameraStream||!video.videoWidth) return null;
+ const scale=Math.min(1,960/video.videoWidth),canvas=document.createElement('canvas');
+ canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
+ canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+ return canvas.toDataURL('image/jpeg',0.78);
+}
+async function submitAttendance(){
+ const btn=$('attendanceAction');btn.disabled=true;message('attendanceMsg','Memproses absensi…');
+ try{
+  const action=todayRecord&&todayRecord.check_in?'check_out':'check_in';
+  const needsGps=!!(portalSettings.kantor.pakai||portalSettings.kantor.wajib);
+  let gps=null;
+  try{gps=await getGps();}catch(e){if(needsGps)throw e;}
+  const needsSelfie=!!(portalSettings.selfie.pakai||portalSettings.selfie.wajib);
+  let selfie=needsSelfie?captureSelfie():null;
+  if(portalSettings.selfie.wajib&&!selfie)throw new Error('Aktifkan kamera dan pastikan wajah terlihat sebelum absen.');
+  const {data,error}=await db.functions.invoke('employee-attendance',{body:{action,lat:gps?.lat??null,lng:gps?.lng??null,selfie}});
+  if(error)throw new Error(data?.error||error.message||'Absensi gagal disimpan.');
+  if(data?.error)throw new Error(data.error);
+  message('attendanceMsg',action==='check_in'?'Absen masuk berhasil tercatat.':'Absen pulang berhasil tercatat.','success');
+  if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;$('camera').hidden=true;}
+  await loadAttendance(employeeId);
+ }catch(e){message('attendanceMsg',e.message||'Absensi gagal.','error');}
+ finally{updateAttendanceControls();if(!(todayRecord&&todayRecord.check_out))btn.disabled=false;}
+}
+$('cameraStart').addEventListener('click',startCamera);
+$('attendanceAction').addEventListener('click',submitAttendance);
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();$('loginBtn').disabled=true;message('loginMsg','Memeriksa akun…');
  try{
@@ -107,7 +189,7 @@ $('leaveForm').addEventListener('submit',async e=>{
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
  const leave=b.dataset.tab==='leave';$('attendance').hidden=leave;$('leave').hidden=!leave;
 }));
-$('logout').addEventListener('click',async()=>{await db.auth.signOut();location.reload();});
+$('logout').addEventListener('click',async()=>{if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());await db.auth.signOut();location.reload();});
 db.auth.getSession().then(({data})=>{if(data.session)showApp();});
 })();
 </script>
