@@ -64,7 +64,7 @@ button{font-family:var(--tema-font,system-ui,sans-serif)}
 <div class="stats"><div class="stat"><small>Jam masuk</small><b id="checkInTime">--:--</b></div><div class="stat"><small>Jam pulang</small><b id="checkOutTime">--:--</b></div></div></div></div>
 <div class="tabs"><button data-tab="attendance" class="active">Riwayat absensi</button><button data-tab="leave">Pengajuan izin</button></div>
 <div id="attendance" class="card"><h2>Riwayat absensi</h2><div id="attendanceList"><p class="small">Memuat data…</p></div></div>
-<div id="leave" class="card" hidden><h2>Ajukan izin</h2><form id="leaveForm"><label for="leaveType">Jenis</label><select id="leaveType"><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="cuti">Cuti</option></select><label for="startDate">Tanggal mulai</label><input id="startDate" type="date" required><label for="endDate">Tanggal selesai</label><input id="endDate" type="date" required><label for="reason">Alasan</label><textarea id="reason" rows="3" maxlength="500" required></textarea><button>Kirim pengajuan</button></form><p id="leaveMsg" class="small message" role="status"></p><h2 style="margin-top:22px">Riwayat pengajuan</h2><div id="leaveList"></div></div>
+<div id="leave" class="card" hidden><h2>Ajukan izin</h2><form id="leaveForm"><label for="leaveType">Jenis</label><select id="leaveType"><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="cuti">Cuti</option></select><label for="startDate">Tanggal mulai</label><input id="startDate" type="date" required><label for="endDate">Tanggal selesai</label><input id="endDate" type="date" required><label for="reason">Alasan</label><textarea id="reason" rows="3" maxlength="500" required></textarea><button>Kirim pengajuan</button></form><p id="leaveMsg" class="small message" role="status"></p><h2 style="margin-top:22px">Riwayat pengajuan</h2><div id="leaveNotice" class="item" hidden role="status" aria-live="polite"></div><div id="leaveList"></div></div>
 </section></main>
 <script>
 (function(){
@@ -94,6 +94,7 @@ async function showApp(){
  .on('postgres_changes',{event:'*',schema:'public',table:'attendance',filter:'employee_id=eq.'+profile.employee_id},()=>loadAttendance(profile.employee_id))
  .on('postgres_changes',{event:'*',schema:'public',table:'leave_requests',filter:'employee_id=eq.'+profile.employee_id},()=>loadLeaves(profile.employee_id))
  .subscribe();
+ window.addEventListener('focus',()=>loadLeaves(profile.employee_id));
 }
 async function loadAttendance(employeeId){
  const {data,error}=await db.from('attendance').select('work_date,check_in,check_out').eq('employee_id',employeeId).order('work_date',{ascending:false}).limit(100);
@@ -103,9 +104,12 @@ async function loadAttendance(employeeId){
  $('attendanceList').innerHTML=data.length?data.map(x=>'<div class="item"><b>'+esc(date(x.work_date))+'</b><span class="small">Masuk: '+esc(x.check_in?new Date(x.check_in).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'-')+' · Pulang: '+esc(x.check_out?new Date(x.check_out).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'-')+'</span></div>').join(''):'<p class="small">Belum ada riwayat absensi.</p>';
 }
 async function loadLeaves(employeeId){
- const {data,error}=await db.from('leave_requests').select('leave_type,start_date,end_date,reason,status,created_at').eq('employee_id',employeeId).order('created_at',{ascending:false}).limit(100);
+ const {data,error}=await db.from('leave_requests').select('leave_type,start_date,end_date,reason,status,created_at,reviewed_at').eq('employee_id',employeeId).order('created_at',{ascending:false}).limit(100);
  if(error){$('leaveList').textContent='Riwayat pengajuan belum dapat dimuat.';return;}
  const statusLabel={pending:'Menunggu persetujuan admin',approved:'Disetujui admin',rejected:'Ditolak admin'};
+ const keputusan=data.find(x=>x.status==='approved'||x.status==='rejected');
+ const notice=$('leaveNotice');
+ if(keputusan){const ok=keputusan.status==='approved';notice.hidden=false;notice.innerHTML='<b>'+(ok?'Pengajuan izin disetujui':'Pengajuan izin ditolak')+'</b><p class="small">Admin '+(ok?'telah menyetujui':'menolak')+' pengajuan '+esc(keputusan.leave_type.toUpperCase())+' untuk '+esc(date(keputusan.start_date))+(keputusan.end_date!==keputusan.start_date?' – '+esc(date(keputusan.end_date)):'')+'.'+(keputusan.reviewed_at?' Diperbarui '+esc(new Date(keputusan.reviewed_at).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})):'' )+'</p>';notice.className='item '+(ok?'success':'error');}else{notice.hidden=true;notice.textContent='';}
  $('leaveList').innerHTML=data.length?data.map(x=>'<div class="item"><b>'+esc(x.leave_type.toUpperCase())+' · '+esc(date(x.start_date))+' – '+esc(date(x.end_date))+'</b><span class="pill">'+esc(statusLabel[x.status]||x.status)+'</span><p class="small">'+esc(x.reason||'')+'</p></div>').join(''):'<p class="small">Belum ada pengajuan.</p>';
 }
 function formatTime(value){return value?new Date(value).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}):'--:--';}
