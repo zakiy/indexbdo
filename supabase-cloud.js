@@ -249,5 +249,6 @@
       finally { saving = false; if (queued) save(queued); }
     }, 900);
   }
-  window.AbsensiCloud = { start:start, save:save, getClient:function(){return db;} };
+  async function logout() { clearTimeout(timer); queued = null; await db.auth.signOut(); location.href = "koneksi-supabase.html"; }
+  window.AbsensiCloud = { start:start, save:save, logout:logout, getClient:function(){return db;} };
 })();
