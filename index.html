@@ -207,7 +207,7 @@
       </form>
       <div class="kartu form" data-bagian="panel">
         <h2><svg class="ikon-judul"><use href="#i-unduh"/></svg>Data &amp; cadangan</h2>
-        <p class="bantuan">Data tersimpan di browser perangkat ini. Rajin backup JSON, terutama di perangkat kiosk.</p>
+        <p class="bantuan">Data utama tersimpan di Supabase dan tersinkron antar perangkat. Tetap simpan backup JSON secara berkala.</p>
         <div class="tombol-data">
           <button class="btn" id="eksporAbsen"><svg><use href="#i-unduh"/></svg>Ekspor absen (CSV)</button>
           <button class="btn" id="backup"><svg><use href="#i-unduh"/></svg>Backup JSON</button>
@@ -220,17 +220,7 @@
       <p class="bantuan" id="infoPWA">Pasang di layar utama: buka lewat https lalu pilih “Tambahkan ke Layar Utama”.</p>
       </div>
 
-      <!-- TEMPEL KARTU SINKRONISASI DI SINI -->
-      <div class="kartu form" data-bagian="panel">
-        <h2><svg class="ikon-judul"><use href="#i-unggah"/></svg>Sinkronisasi GitHub (Live)</h2>
-        <p class="bantuan">Masukkan token GitHub (khusus admin) agar pengaturan dan data otomatis tersinkron ke perangkat lain.</p>
-        <label class="label" for="github-token">Personal Access Token (PAT)</label>
-        <input type="password" id="github-token" placeholder="Tempel github_pat_... di sini" autocomplete="off">
-        <div class="baris-aksi">
-          <button type="button" class="btn utama" data-bagian="utama" onclick="simpanToken()">Simpan Token</button>
-          <button type="button" class="btn" onclick="cekUpdateDariGitHub(true)">Tarik Data Sekarang</button>
-        </div>
-      </div>
+
 
     </div>
   </section>
@@ -272,6 +262,8 @@
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-cloud.js"></script>
 <script src="app.js"></script>
   <p class="kredit-maliki" style="margin:24px auto 112px;padding:0 16px;text-align:center;font:12px/1.5 system-ui,sans-serif;opacity:.7">Template oleh <a href="https://malikisaputra.biz.id" target="_blank" rel="noopener" style="color:inherit">@malikisaputra</a></p>
 </body>
