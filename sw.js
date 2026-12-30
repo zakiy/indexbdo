@@ -1,5 +1,5 @@
 /* Service worker sederhana: simpan berkas aplikasi supaya bisa dibuka tanpa internet. Naikkan VERSI tiap ubah berkas. */
-var VERSI = 'absensi-supabase-v18';
+var VERSI = 'absensi-supabase-v19';
 var BERKAS = ['./', 'index.html', 'karyawan.html', 'kelola-login-karyawan.html', 'style.css', 'app.js', 'supabase-cloud.js', 'tema.css', 'tema.js', 'ikon.svg', 'manifest.json', 'img/logo.svg', 'img/karyawan.svg'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(VERSI).then(function (c) { return c.addAll(BERKAS); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (n) { return n !== VERSI; }).map(function (n) { return caches.delete(n); })); })); self.clients.claim(); });
