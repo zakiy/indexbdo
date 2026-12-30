@@ -5,7 +5,7 @@ ALTER TABLE public.employees
 
 CREATE UNIQUE INDEX IF NOT EXISTS employees_phone_normalized_uidx
 ON public.employees (
-  regexp_replace(coalesce(phone, ''), '\D', '', 'g')
+  regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g')
 )
 WHERE phone IS NOT NULL AND btrim(phone) <> '';
 
