@@ -113,7 +113,7 @@
       if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
       return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});
     }
-    var cloudEmployees = await allRows('employees','id,legacy_id');
+    var cloudEmployees = await allRows('employees','id,legacy_id,legacy_data');
     var employeeId = {}, employeeRowId = {};
     cloudEmployees.forEach(function (x) { employeeId[x.legacy_id] = x.id; });
     var employees = data.karyawan.map(function (x) {
@@ -124,6 +124,15 @@
     for (var i=0;i<employees.length;i+=100) {
       var e = await db.from('employees').upsert(employees.slice(i,i+100),{onConflict:'id'});
       if (e.error) throw e.error;
+    }
+    var activeLegacyIds = {};
+    data.karyawan.forEach(function(x){activeLegacyIds[String(x.id)]=true;});
+    for (var ce=0;ce<cloudEmployees.length;ce++) {
+      var oldEmployee = cloudEmployees[ce];
+      if (oldEmployee.legacy_id && !activeLegacyIds[oldEmployee.legacy_id]) {
+        var deactivate = await db.from('employees').update({active:false}).eq('id',oldEmployee.id);
+        if (deactivate.error) throw deactivate.error;
+      }
     }
     cloudEmployees = await allRows('employees','id,legacy_id');
     cloudEmployees.forEach(function (x) { employeeId[x.legacy_id] = x.id; });
