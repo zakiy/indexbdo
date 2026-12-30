@@ -28,19 +28,19 @@ AS $$
 DECLARE
   v_attempts integer;
 BEGIN
-  INSERT INTO public.employee_login_attempts(phone_hash, window_started_at, attempts)
+  INSERT INTO public.employee_login_attempts AS current_attempts(phone_hash, window_started_at, attempts)
   VALUES (p_phone_hash, now(), 1)
   ON CONFLICT (phone_hash) DO UPDATE
   SET
     attempts = CASE
-      WHEN public.employee_login_attempts.window_started_at < now() - interval '15 minutes' THEN 1
-      ELSE public.employee_login_attempts.attempts + 1
+      WHEN current_attempts.window_started_at < now() - interval '15 minutes' THEN 1
+      ELSE current_attempts.attempts + 1
     END,
     window_started_at = CASE
-      WHEN public.employee_login_attempts.window_started_at < now() - interval '15 minutes' THEN now()
-      ELSE public.employee_login_attempts.window_started_at
+      WHEN current_attempts.window_started_at < now() - interval '15 minutes' THEN now()
+      ELSE current_attempts.window_started_at
     END
-  RETURNING attempts INTO v_attempts;
+  RETURNING current_attempts.attempts INTO v_attempts;
 
   RETURN v_attempts <= 5;
 END;
