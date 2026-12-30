@@ -65,6 +65,7 @@
       x.nama = r.name || x.nama || '';
       x.jabatan = r.position || x.jabatan || '';
       x.phone = r.phone || '';
+      if (profilePhotoByEmployee[r.id]) x.foto = profilePhotoByEmployee[r.id];
       x.aktif = r.active !== false;
       x._cloudId = r.id;
       return x;
@@ -118,10 +119,11 @@
       allRows('employees','id,legacy_id,name,position,phone,active,legacy_data'),
       allRows('attendance','id,legacy_id,employee_id,work_date,check_in,check_out,check_in_selfie_path,check_out_selfie_path,legacy_data'),
       allRows('leave_requests','id,legacy_id,employee_id,leave_type,start_date,end_date,reason,status,created_at,reviewed_at,legacy_data'),
+      allRows('employee_profile_photos','employee_id,photo_data'),
       db.from('app_settings').select('id,company_name,settings').eq('id',true).maybeSingle()
     ]);
-    if (results[3].error) throw results[3].error;
-    return buildData({employees:results[0],attendance:results[1],leave_requests:results[2],settings:results[3].data || {}});
+    if (results[4].error) throw results[4].error;
+    return buildData({employees:results[0],attendance:results[1],leave_requests:results[2],employee_profile_photos:results[3],settings:results[4].data || {}});
   }
   async function saveAll(data) {
     lastWriteAt = Date.now();
