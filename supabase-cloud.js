@@ -9,7 +9,7 @@
   var db = window.supabase.createClient(URL, KEY, {
     auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
   });
-  var timer = null, saving = false, queued = null, lastError = '';
+  var timer = null, saving = false, queued = null, lastError = '', lastWriteAt = 0, refreshTimer = null;
   var $ = function (id) { return document.getElementById(id); };
 
   function gate(message) {
@@ -108,6 +108,7 @@
     return buildData({employees:results[0],attendance:results[1],leave_requests:results[2],settings:results[3].data || {}});
   }
   async function saveAll(data) {
+    lastWriteAt = Date.now();
     function uuid() {
       if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
       return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});
@@ -160,6 +161,20 @@
       var data = await fetchAll();
       if (!data.karyawan.length) throw new Error('Data karyawan kosong di Supabase. Aplikasi dihentikan agar tidak membuat data contoh.');
       var gateEl = $('cloudGate'); if (gateEl) gateEl.remove();
+      var channel = db.channel('absensi-karyawan-live');
+      ['employees','attendance','leave_requests','app_settings'].forEach(function(table){
+        channel.on('postgres_changes',{event:'*',schema:'public',table:table},function(){
+          clearTimeout(refreshTimer);
+          refreshTimer = setTimeout(async function(){
+            if (saving || queued || Date.now() - lastWriteAt < 2500) return;
+            try {
+              var fresh = await fetchAll();
+              window.dispatchEvent(new CustomEvent('absensi-cloud-refresh',{detail:fresh}));
+            } catch(e) { showError(e.message || String(e)); }
+          },700);
+        });
+      });
+      channel.subscribe();
       return data;
     } catch (e) {
       gate('Gagal membaca data Supabase: ' + (e.message || e));
