@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Uji Struktur Data Absensi</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#f4f6fb;color:#172033;margin:0;padding:22px}
+main{max-width:760px;margin:auto;background:white;border:1px solid #e2e8f0;border-radius:16px;padding:22px}
+button{background:#4f46e5;color:white;border:0;border-radius:9px;padding:12px 16px;font:inherit;cursor:pointer}
+.status,pre{background:#f1f5f9;padding:14px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.good{background:#ecfdf5;color:#065f46}.bad{background:#fef2f2;color:#991b1b}
+h1{font-size:22px}h2{font-size:17px;margin-top:24px}
+</style></head><body><main>
+<h1>Uji Struktur Data Supabase</h1>
+<p>Uji baca terbatas untuk memastikan format data lama di kolom legacy_data bisa dipetakan ke aplikasi. Tidak ada data yang diubah.</p>
+<button id="run">Jalankan pemeriksaan</button>
+<div id="status" class="status">Menunggu pemeriksaan.</div>
+<div id="result"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+'use strict';
+var db=window.supabase.createClient('https://rzfijgcqwnybndnayubm.supabase.co','sb_publishable_gXgmCqybte5HrkL3M46mVQ_PziyY5OM',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+var $=function(id){return document.getElementById(id);};
+function show(s,cls){$('status').textContent=s;$('status').className='status '+(cls||'');}
+function pick(obj,keys){var out={};keys.forEach(function(k){if(obj&&obj[k]!==undefined)out[k]=obj[k];});return out;}
+$('run').onclick=async function(){
+$('run').disabled=true;$('result').innerHTML='';show('Memeriksa sesi dan mengambil contoh data…');
+try{
+var u=await db.auth.getUser();if(u.error||!u.data.user)throw new Error('Sesi login tidak ditemukan. Login dahulu di halaman pemeriksaan koneksi.');
+var p=await db.from('profiles').select('role').eq('id',u.data.user.id).maybeSingle();
+if(p.error||!p.data||p.data.role!=='admin')throw new Error('Akun ini tidak terverifikasi sebagai admin.');
+var jobs=await Promise.all([
+db.from('employees').select('id,legacy_id,name,position,active,legacy_data').order('name').limit(2),
+db.from('attendance').select('id,legacy_id,employee_id,work_date,check_in,check_out,legacy_data').order('work_date',{ascending:false}).limit(2),
+db.from('leave_requests').select('id,legacy_id,employee_id,leave_type,start_date,end_date,status,legacy_data').order('created_at',{ascending:false}).limit(2)
+]);
+var labels=['Karyawan','Absensi','Izin'];
+var safe=[
+jobs[0].data&&jobs[0].data.map(function(x){return {id_tersedia:!!x.id,legacy_id:x.legacy_id,nama:x.name||x.legacy_data?.nama||null,jabatan:x.position||x.legacy_data?.jabatan||null,aktif:x.active,kolom_lama:Object.keys(x.legacy_data||{})};}),
+jobs[1].data&&jobs[1].data.map(function(x){return {id_tersedia:!!x.id,legacy_id:x.legacy_id,employee_id_tersedia:!!x.employee_id,tanggal:x.work_date,check_in:x.check_in,check_out:x.check_out,kolom_lama:Object.keys(x.legacy_data||{}),contoh_waktu_lama:pick(x.legacy_data,['masuk','pulang','tgl','telat','lembur'])};}),
+jobs[2].data&&jobs[2].data.map(function(x){return {id_tersedia:!!x.id,legacy_id:x.legacy_id,employee_id_tersedia:!!x.employee_id,jenis:x.leave_type,mulai:x.start_date,selesai:x.end_date,status:x.status,kolom_lama:Object.keys(x.legacy_data||{})};})
+];
+for(var i=0;i<jobs.length;i++)if(jobs[i].error)throw new Error('Gagal membaca tabel '+labels[i]+': '+jobs[i].error.message);
+var html='';safe.forEach(function(arr,i){html+='<h2>'+labels[i]+'</h2><pre>'+JSON.stringify(arr,null,2).replace(/</g,'&lt;')+'</pre>';});
+$('result').innerHTML=html;show('BERHASIL: contoh data ketiga tabel terbaca. Nilai sensitif seperti PIN, lokasi GPS, dan foto tidak ditampilkan.','good');
+}catch(e){show('Pemeriksaan gagal: '+e.message,'bad');}
+finally{$('run').disabled=false;}
+};
+})();
+</script></body></html>
