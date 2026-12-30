@@ -1,0 +1,175 @@
+/* Supabase cloud adapter for Absensi Karyawan.
+ * Admin-only session. Uses legacy_id to preserve the old application IDs.
+ * Never imports or deletes the original backup.
+ */
+(function () {
+  'use strict';
+  var URL = 'https://rzfijgcqwnybndnayubm.supabase.co';
+  var KEY = 'sb_publishable_gXgmCqybte5HrkL3M46mVQ_PziyY5OM';
+  var db = window.supabase.createClient(URL, KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+  var timer = null, saving = false, queued = null, lastError = '';
+  var $ = function (id) { return document.getElementById(id); };
+
+  function gate(message) {
+    var el = $('cloudGate');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'cloudGate';
+      el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#f4f6fb;display:grid;place-items:center;padding:20px;font:16px system-ui,sans-serif;color:#172033';
+      document.body.appendChild(el);
+    }
+    el.innerHTML = '<section style="max-width:520px;background:white;padding:26px;border:1px solid #ddd;border-radius:16px;box-shadow:0 12px 40px #0001"><h2 style="margin-top:0">Aplikasi Absensi Online</h2><p>' + String(message).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}) + '</p><p>Masuk menggunakan akun admin Supabase terlebih dahulu.</p><a href="koneksi-supabase.html" style="display:inline-block;background:#4f46e5;color:white;padding:12px 16px;border-radius:9px;text-decoration:none">Masuk sebagai admin</a></section>';
+  }
+  function showError(message) {
+    lastError = message;
+    console.error('[Absensi Supabase]', message);
+    var el = $('cloudSyncStatus');
+    if (el) el.textContent = 'Sinkronisasi gagal: ' + message;
+  }
+  async function allRows(table, select) {
+    var out = [], from = 0, size = 1000;
+    while (true) {
+      var q = await db.from(table).select(select).range(from, from + size - 1);
+      if (q.error) throw q.error;
+      out = out.concat(q.data || []);
+      if (!q.data || q.data.length < size) break;
+      from += size;
+    }
+    return out;
+  }
+  function oldStatus(s) {
+    return s === 'approved' ? 'disetujui' : s === 'rejected' ? 'ditolak' : s === 'pending' ? 'menunggu' : s;
+  }
+  function dbStatus(s) {
+    return s === 'disetujui' || s === 'approved' ? 'approved' :
+      s === 'ditolak' || s === 'rejected' ? 'rejected' : 'pending';
+  }
+  function buildData(rows) {
+    var emp = rows.employees.map(function (r) {
+      var x = Object.assign({}, r.legacy_data || {});
+      x.id = r.legacy_id || x.id || r.id;
+      x.nama = r.name || x.nama || '';
+      x.jabatan = r.position || x.jabatan || '';
+      x.aktif = r.active !== false;
+      x._cloudId = r.id;
+      return x;
+    });
+    var byCloud = {};
+    rows.employees.forEach(function (r) { byCloud[r.id] = r.legacy_id || (r.legacy_data || {}).id || r.id; });
+    var att = rows.attendance.map(function (r) {
+      var x = Object.assign({}, r.legacy_data || {});
+      x.id = r.legacy_id || x.id || r.id;
+      x.kid = byCloud[r.employee_id] || x.kid;
+      x.tgl = r.work_date || x.tgl;
+      x.masuk = r.check_in || x.masuk || null;
+      x.pulang = r.check_out || x.pulang || null;
+      return x;
+    });
+    var leaves = rows.leave_requests.map(function (r) {
+      var x = Object.assign({}, r.legacy_data || {});
+      x.id = r.legacy_id || x.id || r.id;
+      x.kid = byCloud[r.employee_id] || x.kid;
+      x.jenis = r.leave_type || x.jenis;
+      x.dari = r.start_date || x.dari;
+      x.sampai = r.end_date || x.sampai;
+      x.status = oldStatus(r.status);
+      x.alasan = r.reason || x.alasan || '';
+      x.t = r.created_at || x.t || new Date().toISOString();
+      return x;
+    });
+    var setting = rows.settings || {};
+    var saved = setting.settings || {};
+    if (saved.data && typeof saved.data === 'object') saved = saved.data;
+    var d = Object.assign({}, saved);
+    d.versi = d.versi || 1;
+    d.contoh = false;
+    d.kantor = d.kantor || {lat:null,lng:null,radius:100,pakai:false,wajib:false};
+    d.selfie = d.selfie || {pakai:false,wajib:false};
+    d.pinAdmin = d.pinAdmin || '';
+    d.uang = d.uang || {makan:25000,lembur:20000,potTelat:10000,potAlpa:75000,minLembur:30};
+    d.shift = Array.isArray(d.shift) && d.shift.length ? d.shift : [
+      {id:'pagi',nama:'Pagi',masuk:'08:00',pulang:'16:00',toleransi:10,ikon:'pagi'},
+      {id:'siang',nama:'Siang',masuk:'13:00',pulang:'21:00',toleransi:10,ikon:'siang'},
+      {id:'malam',nama:'Malam',masuk:'21:00',pulang:'05:00',toleransi:15,ikon:'malam'}
+    ];
+    d.karyawan = emp; d.absen = att; d.izin = leaves;
+    return d;
+  }
+  async function fetchAll() {
+    var results = await Promise.all([
+      allRows('employees','id,legacy_id,name,position,active,legacy_data'),
+      allRows('attendance','id,legacy_id,employee_id,work_date,check_in,check_out,legacy_data'),
+      allRows('leave_requests','id,legacy_id,employee_id,leave_type,start_date,end_date,reason,status,created_at,legacy_data'),
+      db.from('app_settings').select('id,company_name,settings').eq('id',true).maybeSingle()
+    ]);
+    if (results[3].error) throw results[3].error;
+    return buildData({employees:results[0],attendance:results[1],leave_requests:results[2],settings:results[3].data || {}});
+  }
+  async function saveAll(data) {
+    var employees = data.karyawan.map(function (x) {
+      var legacy = Object.assign({}, x); delete legacy._cloudId;
+      return {legacy_id:String(x.id),name:x.nama || '',position:x.jabatan || '',active:x.aktif !== false,legacy_data:legacy};
+    });
+    var ids = {};
+    employees.forEach(function (x) { ids[x.legacy_id] = true; });
+    var cloudEmployees = await allRows('employees','id,legacy_id');
+    var employeeId = {};
+    cloudEmployees.forEach(function (x) { employeeId[x.legacy_id] = x.id; });
+    for (var i=0;i<employees.length;i+=100) {
+      var e = await db.from('employees').upsert(employees.slice(i,i+100),{onConflict:'legacy_id'});
+      if (e.error) throw e.error;
+    }
+    cloudEmployees = await allRows('employees','id,legacy_id');
+    cloudEmployees.forEach(function (x) { employeeId[x.legacy_id] = x.id; });
+    var attendance = data.absen.map(function (x) {
+      var legacy = Object.assign({}, x);
+      return {legacy_id:String(x.id),employee_id:employeeId[String(x.kid)],work_date:x.tgl,
+        check_in:x.masuk || null,check_out:x.pulang || null,legacy_data:legacy};
+    }).filter(function(x){return !!x.employee_id && !!x.work_date;});
+    for (var j=0;j<attendance.length;j+=100) {
+      var a = await db.from('attendance').upsert(attendance.slice(j,j+100),{onConflict:'legacy_id'});
+      if (a.error) throw a.error;
+    }
+    var leaves = data.izin.map(function (x) {
+      return {legacy_id:String(x.id),employee_id:employeeId[String(x.kid)],leave_type:x.jenis,
+        start_date:x.dari,end_date:x.sampai,reason:x.alasan || '',status:dbStatus(x.status),
+        created_at:x.t || new Date().toISOString(),legacy_data:x};
+    }).filter(function(x){return !!x.employee_id && !!x.start_date && !!x.end_date;});
+    for (var k=0;k<leaves.length;k+=100) {
+      var z = await db.from('leave_requests').upsert(leaves.slice(k,k+100),{onConflict:'legacy_id'});
+      if (z.error) throw z.error;
+    }
+    var settings = {kantor:data.kantor,selfie:data.selfie,pinAdmin:data.pinAdmin,uang:data.uang,shift:data.shift};
+    var st = await db.from('app_settings').upsert({id:true,company_name:'CV Maju Bersama',settings:settings,updated_at:new Date().toISOString()},{onConflict:'id'});
+    if (st.error) throw st.error;
+  }
+  async function start() {
+    var u = await db.auth.getUser();
+    if (u.error || !u.data.user) { gate('Sesi admin belum ditemukan.'); return null; }
+    var p = await db.from('profiles').select('role').eq('id',u.data.user.id).maybeSingle();
+    if (p.error || !p.data || p.data.role !== 'admin') { gate('Akun yang aktif tidak memiliki role admin.'); return null; }
+    try {
+      var data = await fetchAll();
+      if (!data.karyawan.length) throw new Error('Data karyawan kosong di Supabase. Aplikasi dihentikan agar tidak membuat data contoh.');
+      var gateEl = $('cloudGate'); if (gateEl) gateEl.remove();
+      return data;
+    } catch (e) {
+      gate('Gagal membaca data Supabase: ' + (e.message || e));
+      throw e;
+    }
+  }
+  function save(data) {
+    queued = data;
+    clearTimeout(timer);
+    timer = setTimeout(async function () {
+      if (saving || !queued) return;
+      var snapshot = queued; queued = null; saving = true;
+      try { await saveAll(snapshot); lastError = ''; }
+      catch (e) { showError(e.message || String(e)); queued = snapshot; }
+      finally { saving = false; if (queued) save(queued); }
+    }, 900);
+  }
+  window.AbsensiCloud = { start:start, save:save, getClient:function(){return db;} };
+})();
