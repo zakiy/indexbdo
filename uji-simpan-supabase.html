@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Uji Simpan Supabase - Absensi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px;background:#f4f6fb;color:#172033;font:15px system-ui,sans-serif}
+main{max-width:680px;margin:30px auto;background:#fff;padding:24px;border:1px solid #e2e8f0;border-radius:16px}
+h1{font-size:22px;margin:0 0 8px}p{line-height:1.55;color:#475569}
+button{border:0;border-radius:9px;background:#4f46e5;color:#fff;padding:12px 18px;font-weight:650;font-size:15px;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}#hasil{margin-top:18px}.item{padding:12px;border:1px solid #e2e8f0;border-radius:9px;margin:8px 0}
+.ok{color:#166534}.bad{color:#991b1b}.muted{font-size:13px;color:#64748b}
+</style>
+</head>
+<body><main>
+<h1>Uji izin penyimpanan Supabase</h1>
+<p>Halaman ini memeriksa izin UPDATE dengan menulis ulang nilai yang sama pada satu baris contoh di setiap tabel. Nilai data tidak diubah secara substantif. Tidak membuat, menghapus, atau mengimpor data karyawan, absensi, maupun izin.</p>
+<p class="muted">Jalankan saat aplikasi utama tidak sedang dipakai untuk mengubah data. Pastikan login admin Supabase masih aktif pada browser ini.</p>
+<button id="run">Mulai pemeriksaan</button>
+<div id="hasil" aria-live="polite"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(function(){
+'use strict';
+var db=window.supabase.createClient('https://rzfijgcqwnybndnayubm.supabase.co','sb_publishable_gXgmCqybte5HrkL3M46mVQ_PziyY5OM',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+var btn=document.getElementById('run'),out=document.getElementById('hasil');
+function line(name,msg,ok){var d=document.createElement('div');d.className='item '+(ok?'ok':'bad');d.textContent=(ok?'BERHASIL: ':'GAGAL: ')+name+' — '+msg;out.appendChild(d);}
+async function check(label,table,select,field,filter){
+  var q=await db.from(table).select(select).limit(1);
+  if(q.error){line(label,q.error.message,false);return false;}
+  if(!q.data||!q.data.length){line(label,'tidak ada baris untuk diuji',false);return false;}
+  var row=q.data[0],u=await db.from(table).update((function(){var x={};x[field]=row[field];return x;})()).eq(filter[0],filter[1](row)).select('id');
+  if(u.error){line(label,u.error.message,false);return false;}
+  if(!u.data||!u.data.length){line(label,'tidak ada baris yang dapat diperbarui; periksa kebijakan RLS',false);return false;}
+  line(label,'izin UPDATE aktif; nilai ditulis ulang sama persis',true);return true;
+}
+btn.onclick=async function(){
+ btn.disabled=true;out.textContent='';
+ try{
+  var u=await db.auth.getUser();
+  if(u.error||!u.data.user){line('Sesi admin','belum login. Buka koneksi-supabase.html dan login dahulu.',false);return;}
+  var p=await db.from('profiles').select('role').eq('id',u.data.user.id).maybeSingle();
+  if(p.error||!p.data||p.data.role!=='admin'){line('Hak akses','akun aktif bukan admin atau profil tidak terbaca.',false);return;}
+  line('Login admin','terverifikasi',true);
+  await check('Karyawan','employees','id,name','name',['id',function(r){return r.id;}]);
+  await check('Absensi','attendance','id,work_date','work_date',['id',function(r){return r.id;}]);
+  await check('Pengajuan izin','leave_requests','id,reason','reason',['id',function(r){return r.id;}]);
+  var s=await db.from('app_settings').select('id,company_name').eq('id',true).maybeSingle();
+  if(s.error||!s.data){line('Pengaturan','baris pengaturan tidak dapat dibaca',false);}
+  else{
+   var w=await db.from('app_settings').update({company_name:s.data.company_name}).eq('id',true).select('id');
+   if(w.error)line('Pengaturan',w.error.message,false);
+   else if(!w.data||!w.data.length)line('Pengaturan','tidak ada baris yang dapat diperbarui; periksa RLS',false);
+   else line('Pengaturan','izin UPDATE aktif; nama perusahaan tidak diubah',true);
+  }
+  var note=document.createElement('p');note.className='muted';note.textContent='Pemeriksaan selesai. Hasil ini memeriksa izin UPDATE pada satu baris per tabel; belum menguji INSERT data baru, login karyawan, atau sinkronisasi antarperangkat.';out.appendChild(note);
+ }catch(e){line('Pemeriksaan',e.message||String(e),false);}
+ finally{btn.disabled=false;}
+};
+})();
+</script></body></html>
