@@ -77,7 +77,8 @@ async function showApp(){
  if(error||!profile||profile.role!=='employee'||!profile.employee_id){message('loginMsg','Sesi aktif bukan akun karyawan. Masukkan nomor HP dan PIN karyawan untuk melanjutkan.','error');return;}
  employeeId=profile.employee_id;
  const cfg=await db.functions.invoke('employee-attendance-config',{body:{}});
- if(!cfg.error) portalSettings={kantor:cfg.data.kantor||{},selfie:cfg.data.selfie||{}};
+ if(cfg.error||!cfg.data||!cfg.data.ok){message('loginMsg','Pengaturan absensi belum dapat dimuat. Periksa koneksi lalu login kembali.','error');return;}
+ portalSettings={kantor:cfg.data.kantor||{},selfie:cfg.data.selfie||{}};
  $('login').style.display='none';$('app').style.display='block';$('greeting').textContent='Halo, '+(profile.full_name||'Karyawan');
  const needsSelfie=!!(portalSettings.selfie.pakai||portalSettings.selfie.wajib);
  $('cameraStart').hidden=!needsSelfie;
