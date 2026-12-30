@@ -89,11 +89,11 @@
         throw new Error('Struktur file tidak sesuai. Aplikasi mencari data.karyawan, data.absen, dan data.izin (atau karyawan, absen, izin di tingkat teratas).');
       }
       backup = payload;
-      $('employees').textContent = parsed.karyawan.length;
-      $('attendance').textContent = parsed.absen.length;
-      $('leaves').textContent = parsed.izin.length;
+      $('employees').textContent = backup.karyawan.length;
+      $('attendance').textContent = backup.absen.length;
+      $('leaves').textContent = backup.izin.length;
       if (backup.contoh === true) throw new Error('File ini ditandai sebagai data contoh, bukan data asli.');
-      if (parsed.karyawan.length !== 9 || parsed.absen.length !== 420 || parsed.izin.length !== 29) {
+      if (backup.karyawan.length !== 9 || backup.absen.length !== 420 || backup.izin.length !== 29) {
         throw new Error('Jumlah data tidak sesuai target yang sudah diperiksa. Impor dibatalkan untuk mencegah salah file.');
       }
       $('import').disabled = false;
