@@ -551,6 +551,7 @@ var KONFIG = {
         '<dt>Lokasi</dt><dd>' + (a.lokasi ? (a.lokasi.jarak != null ? a.lokasi.jarak + ' m dari kantor' : a.lokasi.lat + ', ' + a.lokasi.lng) : '—') + '</dd><dt>Lewat</dt><dd>' + (a.sumber === 'kiosk' ? 'Kiosk' : 'HP pribadi') + '</dd></dl>';
     } else if (z) html += '<p><b>' + LABEL[z.jenis] + ':</b> ' + esc(z.alasan) + '</p>';
     else html += '<p class="redup">' + (s === 'libur' ? 'Hari libur karyawan ini.' : s === 'alpa' ? 'Tidak ada absen dan tidak ada izin.' : 'Belum ada data.') + '</p>';
+    if (a) html += '<div class="baris-aksi" style="margin-top:12px"><button type="button" class="btn bahaya" id="resetAbsensiHariIni">Reset jam masuk &amp; pulang</button></div><p class="redup" style="font-size:12px">Khusus admin. Menghapus catatan absensi pada tanggal ini saja.</p>';
     if (a && (a.check_in_selfie_path || a.check_out_selfie_path)) {
       html += '<div class="baris-aksi" style="margin-top:12px;flex-wrap:wrap">' +
         (a.check_in_selfie_path ? '<button type="button" class="btn" data-selfie-path="' + esc(a.check_in_selfie_path) + '" data-selfie-label="Selfie masuk">Lihat selfie masuk</button>' : '') +
@@ -559,7 +560,23 @@ var KONFIG = {
     } else if (a && a.foto) html += '<div id="fotoDetail" class="bantuan">Foto lama tersimpan di perangkat asal dan tidak tersedia di penyimpanan cloud.</div>';
     $('#detailHari').innerHTML = html;
     if (a && a.foto && !a.check_in_selfie_path) fotoAmbil(a.id).then(function (f) { if (f && $('#fotoDetail')) $('#fotoDetail').innerHTML = '<img class="foto-kecil" alt="Selfie masuk ' + esc(k.nama) + '" src="' + f + '">'; });
-    $$('#detailHari [data-selfie-path]').forEach(function (button) {
+    var resetButton = $('#resetAbsensiHariIni');
+    if (resetButton) resetButton.onclick = function () {
+      dialog('Reset absensi karyawan?', '<p>Jam masuk, jam pulang, lokasi, dan selfie untuk <b>' + esc(k.nama) + '</b> pada tanggal <b>' + esc(tglPanjang(d)) + '</b> akan dihapus. Riwayat tanggal lain tetap aman.</p>', [
+        {label:'Batal',nilai:null},{label:'Reset absensi',kelas:'bahaya',nilai:true}
+      ]).then(async function(ok){
+        if (!ok) return;
+        resetButton.disabled = true;
+        try {
+          if (!window.AbsensiCloud || typeof window.AbsensiCloud.resetAttendance !== 'function') throw new Error('Fitur reset admin belum tersedia.');
+          await window.AbsensiCloud.resetAttendance(k.id,tgl);
+          D.absen = D.absen.filter(function(x){return !(x.kid===k.id && x.tgl===tgl);});
+          renderSemua();
+          toast('Absensi ' + k.nama + ' berhasil direset. Karyawan dapat absen kembali.');
+        } catch(e) { toast('Reset gagal: ' + (e.message || e)); resetButton.disabled = false; }
+      });
+    };
+    $('#detailHari [data-selfie-path]').forEach(function (button) {
       button.onclick = async function () {
         var target = $('#fotoDetail'), path = button.getAttribute('data-selfie-path');
         if (!target) return;
