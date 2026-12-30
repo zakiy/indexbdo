@@ -544,6 +544,10 @@ var KONFIG = {
   function detailHari(k, tgl) {
     var a = absenTgl(k.id, tgl), s = statusHari(k, tgl), z = izinPada(k.id, tgl), d = dariKunci(tgl);
     var html = '<h3>' + tglPanjang(d) + ' ' + chip(s) + '</h3>';
+    if (!a && s === 'alpa') {
+      var shiftAlpa = D.shift.filter(function(sh){return sh.id===k.shift;})[0] || null;
+      a = {id:'admin-'+k.id+'-'+tgl,kid:k.id,tgl:tgl,masuk:null,pulang:null,telat:0,lembur:0,jadwal:shiftAlpa?{masuk:shiftAlpa.masuk,pulang:shiftAlpa.pulang}:{}};
+    }
     if (a) {
       var jadwal = a.jadwal || {};
       html += '<dl><dt>Masuk</dt><dd>' + jamDari(a.masuk) + (a.telat ? ' <span class="status st-telat">+' + a.telat + ' mnt</span>' : '') + '</dd><dt>Pulang</dt><dd>' + jamDari(a.pulang) + '</dd>' +
@@ -551,7 +555,7 @@ var KONFIG = {
         '<dt>Lokasi</dt><dd>' + (a.lokasi ? (a.lokasi.jarak != null ? a.lokasi.jarak + ' m dari kantor' : a.lokasi.lat + ', ' + a.lokasi.lng) : '—') + '</dd><dt>Lewat</dt><dd>' + (a.sumber === 'kiosk' ? 'Kiosk' : 'HP pribadi') + '</dd></dl>';
     } else if (z) html += '<p><b>' + LABEL[z.jenis] + ':</b> ' + esc(z.alasan) + '</p>';
     else html += '<p class="redup">' + (s === 'libur' ? 'Hari libur karyawan ini.' : s === 'alpa' ? 'Tidak ada absen dan tidak ada izin.' : 'Belum ada data.') + '</p>';
-    if (a) html += '<div class="baris-aksi" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn" id="editJamAbsensi">Edit jam masuk &amp; pulang</button><button type="button" class="btn bahaya" id="resetAbsensiHariIni">Reset jam masuk &amp; pulang</button></div><p class="redup" style="font-size:12px">Hanya admin yang dapat mengubah jam absensi atau mereset catatan.</p>';
+    if (a) html += '<div class="baris-aksi" style="margin-top:12px;flex-wrap:wrap"><button type="button" class="btn" id="editJamAbsensi">Edit jam masuk &amp; pulang</button>' + (absenTgl(k.id,tgl) ? '<button type="button" class="btn bahaya" id="resetAbsensiHariIni">Reset jam masuk &amp; pulang</button>' : '') + '</div><p class="redup" style="font-size:12px">Hanya admin yang dapat mengubah jam absensi atau mereset catatan.</p>';
     if (a && (a.check_in_selfie_path || a.check_out_selfie_path)) {
       html += '<div class="baris-aksi" style="margin-top:12px;flex-wrap:wrap">' +
         (a.check_in_selfie_path ? '<button type="button" class="btn" data-selfie-path="' + esc(a.check_in_selfie_path) + '" data-selfie-label="Selfie masuk">Lihat selfie masuk</button>' : '') +
@@ -593,8 +597,9 @@ var KONFIG = {
         editButton.disabled=true;
         try {
           if (!window.AbsensiCloud || typeof window.AbsensiCloud.editAttendanceTimes !== 'function') throw new Error('Fitur edit jam admin belum tersedia.');
-          await window.AbsensiCloud.editAttendanceTimes(k.id,tgl,masukISO,pulangISO);
+          await window.AbsensiCloud.editAttendanceTimes(k.id,tgl,masukISO,pulangISO,a.jadwal);
           a.masuk=masukISO; a.pulang=pulangISO;
+          if (!absenTgl(k.id,tgl)) D.absen.push(a);
           if (a.jadwal) a.telat=masukISO?Math.max(0,Math.round((new Date(masukISO)-new Date(tgl+'T'+a.jadwal.masuk+':00'))/60000)):0;
           a.lembur=pulangISO?hitungLembur(a,D.uang.minLembur):0;
           simpan(); renderSemua();
