@@ -277,8 +277,21 @@
     var found = await db.from('attendance').select('id,legacy_data').eq('employee_id',emp.data.id).eq('work_date',workDate).maybeSingle();
     if (found.error || !found.data) throw found.error || new Error('Catatan absensi tidak ditemukan.');
     var legacy = Object.assign({},found.data.legacy_data||{});
-    legacy.masuk=checkIn; legacy.pulang=checkOut;
-    var upd = await db.from('attendance').update({check_in:checkIn,check_out:checkOut,legacy_data:legacy}).eq('id',found.data.id).select('id');
+    var jadwal = legacy.jadwal || {};
+    var batasPulang = null;
+    if (jadwal.masuk && jadwal.pulang) {
+      batasPulang = new Date(workDate + 'T' + jadwal.pulang + ':00');
+      var masukMenit = Number(String(jadwal.masuk).slice(0,2))*60 + Number(String(jadwal.masuk).slice(3,5));
+      var pulangMenit = Number(String(jadwal.pulang).slice(0,2))*60 + Number(String(jadwal.pulang).slice(3,5));
+      if (pulangMenit <= masukMenit) batasPulang.setDate(batasPulang.getDate()+1);
+    }
+    var canEditCheckout = !!batasPulang && Date.now() >= batasPulang.getTime();
+    var currentCheckout = found.data.legacy_data && found.data.legacy_data.pulang || null;
+    if (!canEditCheckout && checkOut !== currentCheckout) {
+      throw new Error('Jam pulang belum dapat diedit. Admin baru bisa mengubahnya setelah jadwal pulang dan tanggal lintas hari terlewati; karyawan tetap dapat absen pulang real-time.');
+    }
+    legacy.masuk=checkIn; legacy.pulang=canEditCheckout ? checkOut : currentCheckout;
+    var upd = await db.from('attendance').update({check_in:checkIn,check_out:canEditCheckout ? checkOut : currentCheckout,legacy_data:legacy}).eq('id',found.data.id).select('id');
     if (upd.error) throw upd.error;
     if (!upd.data || !upd.data.length) throw new Error('Perubahan ditolak oleh kebijakan akses database.');
     return {updated:true};
