@@ -564,28 +564,30 @@ var KONFIG = {
     if (editButton) editButton.onclick = function () {
       var masukAwal = a.masuk ? jamDari(a.masuk) : '';
       var pulangAwal = a.pulang ? jamDari(a.pulang) : '';
-      dialog('Edit jam absensi', '<p><b>' + esc(k.nama) + '</b> · ' + esc(tglPanjang(d)) + '</p><label for="editJamMasuk">Jam masuk</label><input id="editJamMasuk" type="time" value="' + esc(masukAwal) + '" style="width:100%;margin:6px 0 14px"><label for="editJamPulang">Jam pulang</label><input id="editJamPulang" type="time" value="' + esc(pulangAwal) + '" style="width:100%;margin:6px 0 8px"><p class="redup" style="font-size:12px">Kosongkan salah satu kolom jika jam tersebut belum ada.</p>', [
+      var tanggalMasukAwal = a.masuk ? kunciTgl(new Date(a.masuk)) : tgl;
+      var tanggalPulangAwal = a.pulang ? kunciTgl(new Date(a.pulang)) : tgl;
+      if (!a.pulang && a.jadwal && a.jadwal.masuk && a.jadwal.pulang && keMenit(a.jadwal.pulang) < keMenit(a.jadwal.masuk)) {
+        var dp = dariKunci(tgl); dp.setDate(dp.getDate()+1); tanggalPulangAwal = kunciTgl(dp);
+      }
+      dialog('Edit waktu absensi', '<p><b>' + esc(k.nama) + '</b></p><label for="editTanggalMasuk">Tanggal masuk</label><input id="editTanggalMasuk" type="date" value="' + esc(tanggalMasukAwal) + '" style="width:100%;margin:6px 0"><label for="editJamMasuk">Jam masuk</label><input id="editJamMasuk" type="time" value="' + esc(masukAwal) + '" style="width:100%;margin:6px 0 14px"><label for="editTanggalPulang">Tanggal pulang</label><input id="editTanggalPulang" type="date" value="' + esc(tanggalPulangAwal) + '" style="width:100%;margin:6px 0"><label for="editJamPulang">Jam pulang</label><input id="editJamPulang" type="time" value="' + esc(pulangAwal) + '" style="width:100%;margin:6px 0 8px"><p class="redup" style="font-size:12px">Tanggal masuk dan pulang dapat berbeda. Untuk shift malam, pilih tanggal pagi berikutnya pada bagian tanggal pulang.</p>', [
         {label:'Batal',nilai:null},
-        {label:'Simpan perubahan',kelas:'utama',nilai:function(){return {masuk:$('#editJamMasuk').value,pulang:$('#editJamPulang').value};}}
+        {label:'Simpan perubahan',kelas:'utama',nilai:function(){return {tanggalMasuk:$('#editTanggalMasuk').value,jamMasuk:$('#editJamMasuk').value,tanggalPulang:$('#editTanggalPulang').value,jamPulang:$('#editJamPulang').value};}}
       ]).then(async function(v){
         if (!v) return;
-        if (v.masuk && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.masuk) || v.pulang && !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.pulang)) { toast('Format jam tidak valid.'); return; }
-        if (v.masuk && v.pulang) {
-          var mi=keMenit(v.masuk), mp=keMenit(v.pulang);
-          if ((mp<=mi && mp!==0) && !(a.jadwal && keMenit(a.jadwal.pulang)<keMenit(a.jadwal.masuk))) { toast('Jam pulang harus setelah jam masuk.'); return; }
-        }
+        if (v.jamMasuk && (!v.tanggalMasuk || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.jamMasuk)) || v.jamPulang && (!v.tanggalPulang || !/^([01]\d|2[0-3]):[0-5]\d$/.test(v.jamPulang))) { toast('Tanggal atau format jam tidak valid.'); return; }
+        var masukISO=v.jamMasuk?new Date(v.tanggalMasuk+'T'+v.jamMasuk+':00').toISOString():null;
+        var pulangISO=v.jamPulang?new Date(v.tanggalPulang+'T'+v.jamPulang+':00').toISOString():null;
+        if (masukISO && pulangISO && new Date(pulangISO)<=new Date(masukISO)) { toast('Tanggal dan jam pulang harus setelah waktu masuk.'); return; }
         editButton.disabled=true;
         try {
           if (!window.AbsensiCloud || typeof window.AbsensiCloud.editAttendanceTimes !== 'function') throw new Error('Fitur edit jam admin belum tersedia.');
-          var masukISO=v.masuk?new Date(tgl+'T'+v.masuk+':00').toISOString():null;
-          var pulangISO=v.pulang?new Date(tgl+'T'+v.pulang+':00').toISOString():null;
           await window.AbsensiCloud.editAttendanceTimes(k.id,tgl,masukISO,pulangISO);
           a.masuk=masukISO; a.pulang=pulangISO;
           if (a.jadwal) a.telat=masukISO?Math.max(0,Math.round((new Date(masukISO)-new Date(tgl+'T'+a.jadwal.masuk+':00'))/60000)):0;
           a.lembur=pulangISO?hitungLembur(a,D.uang.minLembur):0;
           simpan(); renderSemua();
-          toast('Jam absensi berhasil diperbarui dan disinkronkan.');
-        } catch(e) { toast('Gagal mengubah jam: '+(e.message||e)); editButton.disabled=false; }
+          toast('Tanggal dan jam absensi berhasil diperbarui dan disinkronkan.');
+        } catch(e) { toast('Gagal mengubah waktu: '+(e.message||e)); editButton.disabled=false; }
       });
     };
     var resetButton = $('#resetAbsensiHariIni');
