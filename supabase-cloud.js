@@ -110,7 +110,7 @@
   }
   async function fetchAll() {
     var results = await Promise.all([
-      allRows('employees','id,legacy_id,name,position,active,legacy_data'),
+      allRows('employees','id,legacy_id,name,position,phone,active,legacy_data'),
       allRows('attendance','id,legacy_id,employee_id,work_date,check_in,check_out,legacy_data'),
       allRows('leave_requests','id,legacy_id,employee_id,leave_type,start_date,end_date,reason,status,created_at,legacy_data'),
       db.from('app_settings').select('id,company_name,settings').eq('id',true).maybeSingle()
