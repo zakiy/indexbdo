@@ -23,6 +23,7 @@ h1{font-size:clamp(24px,4vw,30px);margin:0 0 5px}h2{font-size:17px;margin:0 0 12
 #app{display:none}.small{font-size:13px;color:var(--muted)}.error{color:#b91c1c!important}.success{color:#15803d!important}.message{min-height:22px;text-align:center;margin-top:8px}
 .tabs{display:flex;gap:8px;margin:18px 0 14px;flex-wrap:wrap}.tabs button{width:auto;margin:0;padding:10px 16px;background:#fff;color:#475569;border:1px solid var(--line)}.tabs button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
 .item{padding:14px 0;border-bottom:1px solid var(--line)}.item:last-child{border-bottom:0}.item b{display:block;margin-bottom:4px}.pill{font-size:12px;background:#eef2ff;color:#3730a3;padding:4px 9px;border-radius:99px;font-weight:700}
+.period-list{display:grid;gap:10px}.period-folder{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0;padding:15px 16px;text-align:left;background:var(--kartu);color:var(--teks);border:1px solid var(--garis);border-radius:14px;box-shadow:none}.period-folder-main{display:flex;align-items:center;gap:12px;min-width:0}.period-folder-icon{width:40px;height:40px;flex:0 0 40px;border-radius:12px;display:grid;place-items:center;background:var(--utama-lembut);font-size:20px}.period-folder b{display:block;margin:0 0 3px}.period-folder small{color:var(--redup);font-size:12px}.period-count{white-space:nowrap;color:var(--redup);font-size:12px;font-weight:700}.period-detail-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}.period-back{width:auto;margin:0;padding:9px 12px;background:var(--lembut);color:var(--teks);border:1px solid var(--garis)}
 label{display:block;font-weight:650;margin:14px 0 7px}input,select,textarea{font:inherit;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#172033}button{font:inherit;width:100%;padding:13px;border:0;border-radius:11px;background:var(--brand);color:white;font-weight:750;margin-top:14px;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.logout{width:auto!important;margin:0!important;padding:10px 15px!important;background:#fff!important;color:#334155!important;border:1px solid var(--line)!important}
 .login-card{width:min(100%,480px);margin:8vh auto}.login-card h1{font-size:26px}.login-card button{margin-top:20px}
 @media(max-width:680px){body{padding:14px 12px 32px}.hero{grid-template-columns:1fr;padding:20px 14px}.card{padding:18px;border-radius:17px}.ring-wrap{width:190px;height:190px}#attendanceAction{width:150px;height:150px}.top{margin-bottom:16px}.brand small{font-size:12px}}
@@ -75,7 +76,7 @@ const db=window.supabase.createClient(URL,KEY,{auth:{persistSession:true,autoRef
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=s=>s?new Date(s+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-';
-let employeeId=null, portalSettings={kantor:{},selfie:{}}, todayRecord=null, cameraStream=null;
+let employeeId=null, portalSettings={kantor:{},selfie:{}}, todayRecord=null, cameraStream=null, attendanceRows=[], leaveRows=[], attendanceMonth=null, leaveMonth=null;
 function message(id,text,kind){$(id).textContent=text;$(id).className=kind||'small';}
 async function showApp(){
  const {data:{user}}=await db.auth.getUser();
@@ -96,21 +97,47 @@ async function showApp(){
  .subscribe();
  window.addEventListener('focus',()=>loadLeaves(profile.employee_id));
 }
+function periodKey(value){return value?String(value).slice(0,7):'lainnya';}
+function periodTitle(key){if(key==='lainnya')return'Tanggal tidak tersedia';const d=new Date(key+'-01T00:00:00');return d.toLocaleDateString('id-ID',{month:'long',year:'numeric'});}
+function groupedByMonth(rows,getDate){const map={};rows.forEach(row=>{const key=periodKey(getDate(row));(map[key]||(map[key]=[])).push(row);});return Object.keys(map).sort((a,b)=>b.localeCompare(a)).map(key=>({key,rows:map[key]}));}
+function renderAttendance(){
+ const groups=groupedByMonth(attendanceRows,x=>x.work_date);
+ if(!groups.length){$('attendanceList').innerHTML='<p class="small">Belum ada riwayat absensi.</p>';return;}
+ if(attendanceMonth){
+  const group=groups.find(g=>g.key===attendanceMonth);
+  if(!group){attendanceMonth=null;return renderAttendance();}
+  $('attendanceList').innerHTML='<div class="period-detail-head"><button type="button" class="period-back" data-back>← Kembali</button><b>'+esc(periodTitle(group.key))+'</b></div>'+group.rows.map(x=>'<div class="item"><b>'+esc(date(x.work_date))+'</b><span class="small">Masuk: '+esc(formatTime(x.check_in))+' · Pulang: '+esc(formatTime(x.check_out))+'</span></div>').join('');
+  return;
+ }
+ $('attendanceList').innerHTML='<div class="period-list">'+groups.map(g=>'<button type="button" class="period-folder" data-period="'+esc(g.key)+'"><span class="period-folder-main"><span class="period-folder-icon">📁</span><span><b>'+esc(periodTitle(g.key))+'</b><small>Riwayat absensi periode ini</small></span></span><span class="period-count">'+g.rows.length+' hari ›</span></button>').join('')+'</div>';
+}
 async function loadAttendance(employeeId){
- const {data,error}=await db.from('attendance').select('work_date,check_in,check_out').eq('employee_id',employeeId).order('work_date',{ascending:false}).limit(100);
+ const {data,error}=await db.from('attendance').select('work_date,check_in,check_out').eq('employee_id',employeeId).order('work_date',{ascending:false});
  if(error){$('attendanceList').textContent='Riwayat belum dapat dimuat.';return;}
- todayRecord=data.find(x=>x.work_date===todayJakarta())||null;
- updateAttendanceControls();
- $('attendanceList').innerHTML=data.length?data.map(x=>'<div class="item"><b>'+esc(date(x.work_date))+'</b><span class="small">Masuk: '+esc(x.check_in?new Date(x.check_in).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'-')+' · Pulang: '+esc(x.check_out?new Date(x.check_out).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}):'-')+'</span></div>').join(''):'<p class="small">Belum ada riwayat absensi.</p>';
+ attendanceRows=data||[];
+ todayRecord=attendanceRows.find(x=>x.work_date===todayJakarta())||null;
+ updateAttendanceControls();renderAttendance();
 }
 async function loadLeaves(employeeId){
- const {data,error}=await db.from('leave_requests').select('leave_type,start_date,end_date,reason,status,created_at,reviewed_at').eq('employee_id',employeeId).order('created_at',{ascending:false}).limit(100);
+ const {data,error}=await db.from('leave_requests').select('leave_type,start_date,end_date,reason,status,created_at,reviewed_at').eq('employee_id',employeeId).order('created_at',{ascending:false});
  if(error){$('leaveList').textContent='Riwayat pengajuan belum dapat dimuat.';return;}
  const statusLabel={pending:'Menunggu persetujuan admin',approved:'Disetujui admin',rejected:'Ditolak admin'};
  const keputusan=data.find(x=>x.status==='approved'||x.status==='rejected');
  const notice=$('leaveNotice');
  if(keputusan){const ok=keputusan.status==='approved';notice.hidden=false;notice.innerHTML='<b>'+(ok?'Pengajuan izin disetujui':'Pengajuan izin ditolak')+'</b><p class="small">Admin '+(ok?'telah menyetujui':'menolak')+' pengajuan '+esc(keputusan.leave_type.toUpperCase())+' untuk '+esc(date(keputusan.start_date))+(keputusan.end_date!==keputusan.start_date?' – '+esc(date(keputusan.end_date)):'')+'.'+(keputusan.reviewed_at?' Diperbarui '+esc(new Date(keputusan.reviewed_at).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'short'})):'' )+'</p>';notice.className='item '+(ok?'success':'error');}else{notice.hidden=true;notice.textContent='';}
- $('leaveList').innerHTML=data.length?data.map(x=>'<div class="item"><b>'+esc(x.leave_type.toUpperCase())+' · '+esc(date(x.start_date))+' – '+esc(date(x.end_date))+'</b><span class="pill">'+esc(statusLabel[x.status]||x.status)+'</span><p class="small">'+esc(x.reason||'')+'</p></div>').join(''):'<p class="small">Belum ada pengajuan.</p>';
+ leaveRows=data||[];renderLeaves();
+}
+function renderLeaves(){
+ const statusLabel={pending:'Menunggu persetujuan admin',approved:'Disetujui admin',rejected:'Ditolak admin'};
+ const groups=groupedByMonth(leaveRows,x=>x.created_at||x.start_date);
+ if(!groups.length){$('leaveList').innerHTML='<p class="small">Belum ada pengajuan.</p>';return;}
+ if(leaveMonth){
+  const group=groups.find(g=>g.key===leaveMonth);
+  if(!group){leaveMonth=null;return renderLeaves();}
+  $('leaveList').innerHTML='<div class="period-detail-head"><button type="button" class="period-back" data-back>← Kembali</button><b>'+esc(periodTitle(group.key))+'</b></div>'+group.rows.map(x=>'<div class="item"><b>'+esc(x.leave_type.toUpperCase())+' · '+esc(date(x.start_date))+' – '+esc(date(x.end_date))+'</b><span class="pill">'+esc(statusLabel[x.status]||x.status)+'</span><p class="small">'+esc(x.reason||'')+'</p><p class="small">Diajukan: '+esc(x.created_at?new Date(x.created_at).toLocaleDateString('id-ID',{dateStyle:'medium'}):'-')+'</p></div>').join('');
+  return;
+ }
+ $('leaveList').innerHTML='<div class="period-list">'+groups.map(g=>'<button type="button" class="period-folder" data-period="'+esc(g.key)+'"><span class="period-folder-main"><span class="period-folder-icon">📁</span><span><b>'+esc(periodTitle(g.key))+'</b><small>Riwayat izin, cuti & sakit</small></span></span><span class="period-count">'+g.rows.length+' pengajuan ›</span></button>').join('')+'</div>';
 }
 function formatTime(value){return value?new Date(value).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'}):'--:--';}
 function tickClock(){const now=new Date();$('liveClock').textContent=now.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Jakarta'});$('todayDate').textContent=now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'});}
@@ -185,6 +212,8 @@ async function submitAttendance(){
  }catch(e){message('attendanceMsg',e.message||'Absensi gagal.','error');}
  finally{updateAttendanceControls();if(!(todayRecord&&todayRecord.check_out))btn.disabled=false;}
 }
+$('attendanceList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-back'))attendanceMonth=null;else if(b.dataset.period)attendanceMonth=b.dataset.period;renderAttendance();});
+$('leaveList').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.hasAttribute('data-back'))leaveMonth=null;else if(b.dataset.period)leaveMonth=b.dataset.period;renderLeaves();});
 $('cameraStart').addEventListener('click',startCamera);
 $('attendanceAction').addEventListener('click',submitAttendance);
 $('loginForm').addEventListener('submit',async e=>{
