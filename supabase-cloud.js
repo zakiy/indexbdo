@@ -108,37 +108,43 @@
     return buildData({employees:results[0],attendance:results[1],leave_requests:results[2],settings:results[3].data || {}});
   }
   async function saveAll(data) {
+    function uuid() {
+      if (window.crypto && window.crypto.randomUUID) return window.crypto.randomUUID();
+      return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);});
+    }
+    var cloudEmployees = await allRows('employees','id,legacy_id');
+    var employeeId = {}, employeeRowId = {};
+    cloudEmployees.forEach(function (x) { employeeId[x.legacy_id] = x.id; });
     var employees = data.karyawan.map(function (x) {
       var legacy = Object.assign({}, x); delete legacy._cloudId;
-      return {legacy_id:String(x.id),name:x.nama || '',position:x.jabatan || '',active:x.aktif !== false,legacy_data:legacy};
+      var legacyId = String(x.id);
+      return {id:employeeId[legacyId] || uuid(),legacy_id:legacyId,name:x.nama || '',position:x.jabatan || '',active:x.aktif !== false,legacy_data:legacy};
     });
-    var ids = {};
-    employees.forEach(function (x) { ids[x.legacy_id] = true; });
-    var cloudEmployees = await allRows('employees','id,legacy_id');
-    var employeeId = {};
-    cloudEmployees.forEach(function (x) { employeeId[x.legacy_id] = x.id; });
     for (var i=0;i<employees.length;i+=100) {
-      var e = await db.from('employees').upsert(employees.slice(i,i+100),{onConflict:'legacy_id'});
+      var e = await db.from('employees').upsert(employees.slice(i,i+100),{onConflict:'id'});
       if (e.error) throw e.error;
     }
     cloudEmployees = await allRows('employees','id,legacy_id');
     cloudEmployees.forEach(function (x) { employeeId[x.legacy_id] = x.id; });
+    var oldAttendance = await allRows('attendance','id,legacy_id'), attendanceIds = {};
+    oldAttendance.forEach(function(x){attendanceIds[x.legacy_id]=x.id;});
     var attendance = data.absen.map(function (x) {
-      var legacy = Object.assign({}, x);
-      return {legacy_id:String(x.id),employee_id:employeeId[String(x.kid)],work_date:x.tgl,
-        check_in:x.masuk || null,check_out:x.pulang || null,legacy_data:legacy};
+      return {id:attendanceIds[String(x.id)] || uuid(),legacy_id:String(x.id),employee_id:employeeId[String(x.kid)],work_date:x.tgl,
+        check_in:x.masuk || null,check_out:x.pulang || null,legacy_data:Object.assign({},x)};
     }).filter(function(x){return !!x.employee_id && !!x.work_date;});
     for (var j=0;j<attendance.length;j+=100) {
-      var a = await db.from('attendance').upsert(attendance.slice(j,j+100),{onConflict:'legacy_id'});
+      var a = await db.from('attendance').upsert(attendance.slice(j,j+100),{onConflict:'id'});
       if (a.error) throw a.error;
     }
+    var oldLeaves = await allRows('leave_requests','id,legacy_id'), leaveIds = {};
+    oldLeaves.forEach(function(x){leaveIds[x.legacy_id]=x.id;});
     var leaves = data.izin.map(function (x) {
-      return {legacy_id:String(x.id),employee_id:employeeId[String(x.kid)],leave_type:x.jenis,
+      return {id:leaveIds[String(x.id)] || uuid(),legacy_id:String(x.id),employee_id:employeeId[String(x.kid)],leave_type:x.jenis,
         start_date:x.dari,end_date:x.sampai,reason:x.alasan || '',status:dbStatus(x.status),
-        created_at:x.t || new Date().toISOString(),legacy_data:x};
+        created_at:x.t || new Date().toISOString(),legacy_data:Object.assign({},x)};
     }).filter(function(x){return !!x.employee_id && !!x.start_date && !!x.end_date;});
     for (var k=0;k<leaves.length;k+=100) {
-      var z = await db.from('leave_requests').upsert(leaves.slice(k,k+100),{onConflict:'legacy_id'});
+      var z = await db.from('leave_requests').upsert(leaves.slice(k,k+100),{onConflict:'id'});
       if (z.error) throw z.error;
     }
     var settings = {kantor:data.kantor,selfie:data.selfie,pinAdmin:data.pinAdmin,uang:data.uang,shift:data.shift};
