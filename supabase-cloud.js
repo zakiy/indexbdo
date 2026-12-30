@@ -158,23 +158,44 @@
     }
     cloudEmployees = await allRows('employees','id,legacy_id');
     cloudEmployees.forEach(function (x) { employeeId[x.legacy_id] = x.id; });
-    var oldAttendance = await allRows('attendance','id,legacy_id'), attendanceIds = {};
-    oldAttendance.forEach(function(x){attendanceIds[x.legacy_id]=x.id;});
-    var attendance = data.absen.map(function (x) {
-      return {id:attendanceIds[String(x.id)] || uuid(),legacy_id:String(x.id),employee_id:employeeId[String(x.kid)],work_date:x.tgl,
-        check_in:x.masuk || null,check_out:x.pulang || null,check_in_selfie_path:x.check_in_selfie_path || null,check_out_selfie_path:x.check_out_selfie_path || null,legacy_data:Object.assign({},x)};
-    }).filter(function(x){return !!x.employee_id && !!x.work_date;});
+    var oldAttendance = await allRows('attendance','id,legacy_id,employee_id,work_date'), attendanceIds = {}, attendanceByDay = {};
+    oldAttendance.forEach(function(x){if(x.legacy_id)attendanceIds[x.legacy_id]=x.id;if(x.employee_id&&x.work_date)attendanceByDay[x.employee_id+'|'+x.work_date]=x.id;});
+    var attendanceByKey = {};
+    data.absen.forEach(function (x) {
+      var empId=employeeId[String(x.kid)]; if(!empId||!x.tgl)return;
+      var key=empId+'|'+x.tgl, legacyId=String(x.id), prev=attendanceByKey[key];
+      var row={id:attendanceIds[legacyId]||attendanceByDay[key]||uuid(),legacy_id:legacyId,employee_id:empId,work_date:x.tgl,
+        check_in:x.masuk||null,check_out:x.pulang||null,check_in_selfie_path:x.check_in_selfie_path||null,check_out_selfie_path:x.check_out_selfie_path||null,legacy_data:Object.assign({},x)};
+      if(prev){
+        // One attendance row per employee/day. Merge rather than sending two conflicting rows in one UPSERT.
+        row.id=prev.id; row.legacy_id=prev.legacy_id||row.legacy_id;
+        ['check_in','check_out','check_in_selfie_path','check_out_selfie_path'].forEach(function(k){if(!row[k])row[k]=prev[k];});
+        row.legacy_data=Object.assign({},prev.legacy_data||{},row.legacy_data||{});
+      }
+      attendanceByKey[key]=row;
+    });
+    var attendance=Object.keys(attendanceByKey).map(function(k){return attendanceByKey[k];});
     for (var j=0;j<attendance.length;j+=100) {
       var a = await db.from('attendance').upsert(attendance.slice(j,j+100),{onConflict:'id'});
       if (a.error) throw a.error;
     }
     var oldLeaves = await allRows('leave_requests','id,legacy_id'), leaveIds = {};
-    oldLeaves.forEach(function(x){leaveIds[x.legacy_id]=x.id;});
-    var leaves = data.izin.map(function (x) {
-      return {id:leaveIds[String(x.id)] || uuid(),legacy_id:String(x.id),employee_id:employeeId[String(x.kid)],leave_type:x.jenis,
-        start_date:x.dari,end_date:x.sampai,reason:x.alasan || '',status:dbStatus(x.status),
-        created_at:x.t || new Date().toISOString(),reviewed_at:dbStatus(x.status)==='pending'?null:(x.diproses || new Date().toISOString()),legacy_data:Object.assign({},x)};
-    }).filter(function(x){return !!x.employee_id && !!x.start_date && !!x.end_date;});
+    oldLeaves.forEach(function(x){if(x.legacy_id)leaveIds[x.legacy_id]=x.id;});
+    var leaveById = {};
+    data.izin.forEach(function (x) {
+      var empId=employeeId[String(x.kid)]; if(!empId||!x.dari||!x.sampai)return;
+      var legacyId=String(x.id), row={id:leaveIds[legacyId]||(/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(legacyId)?legacyId:uuid()),legacy_id:legacyId,employee_id:empId,leave_type:x.jenis,
+        start_date:x.dari,end_date:x.sampai,reason:x.alasan||'',status:dbStatus(x.status),
+        created_at:x.t||new Date().toISOString(),reviewed_at:dbStatus(x.status)==='pending'?null:(x.diproses||new Date().toISOString()),legacy_data:Object.assign({},x)};
+      var key=row.id;
+      if(leaveById[key]){
+        // Keep one version per row ID; prefer reviewed state and retain available metadata.
+        var prev=leaveById[key];
+        if(prev.status==='pending'&&row.status!=='pending')leaveById[key]=Object.assign({},prev,row);
+        else leaveById[key].legacy_data=Object.assign({},prev.legacy_data||{},row.legacy_data||{});
+      }else leaveById[key]=row;
+    });
+    var leaves=Object.keys(leaveById).map(function(k){return leaveById[k];});
     for (var k=0;k<leaves.length;k+=100) {
       var z = await db.from('leave_requests').upsert(leaves.slice(k,k+100),{onConflict:'id'});
       if (z.error) throw z.error;
