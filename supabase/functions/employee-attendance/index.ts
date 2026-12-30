@@ -33,7 +33,7 @@ Deno.serve(async(req)=>{
   const admin=createClient(url,secret,{auth:{persistSession:false}});
   const {data:profile}=await admin.from("profiles").select("role,employee_id").eq("id",auth.user.id).maybeSingle();
   if(profile?.role!=="employee"||!profile.employee_id)return out(403,{error:"Akun ini bukan akun karyawan."});
-  const {data:employee}=await admin.from("employees").select("id,active").eq("id",profile.employee_id).maybeSingle();
+  const {data:employee}=await admin.from("employees").select("id,active,legacy_data").eq("id",profile.employee_id).maybeSingle();
   if(!employee||employee.active===false)return out(403,{error:"Akun karyawan tidak aktif."});
   const body=await req.json(), action=body.action==="check_in"?"check_in":body.action==="check_out"?"check_out":"";
   if(!action)return out(400,{error:"Jenis absensi tidak valid."});
@@ -47,7 +47,15 @@ Deno.serve(async(req)=>{
   if(office.wajib&&(distance===null||distance>Number(office.radius||0)))return out(403,{error:`Anda berada di luar radius kantor (${distance===null?"lokasi tidak terbaca":distance+" meter"}).`});
   let image=null;if(body.selfie)image=decodeImage(body.selfie);
   if(selfieSettings.wajib&&!image)return out(400,{error:"Foto selfie wajib diambil sebelum absen."});
-  const workDate=jakartaDate(),now=new Date().toISOString(),gps=hasCoords?{lat,lng,distance_m:distance}:null;
+  const shifts=Array.isArray(settings.shift)?settings.shift:[];
+  const employeeShift=shifts.find((x:any)=>x.id===(employee.legacy_data||{}).shift)||shifts[0]||null;
+  const nowJakarta=new Date(new Date().toLocaleString("en-US",{timeZone:"Asia/Jakarta"}));
+  const minuteNow=nowJakarta.getHours()*60+nowJakarta.getMinutes();
+  const start=employeeShift?.masuk?Number(employeeShift.masuk.slice(0,2))*60+Number(employeeShift.masuk.slice(3,5)):null;
+  const end=employeeShift?.pulang?Number(employeeShift.pulang.slice(0,2))*60+Number(employeeShift.pulang.slice(3,5)):null;
+  const overnight=start!==null&&end!==null&&end<start;
+  const workDate=overnight&&minuteNow<end?(()=>{const d=new Date(nowJakarta);d.setDate(d.getDate()-1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");})():jakartaDate();
+  const now=new Date().toISOString(),gps=hasCoords?{lat,lng,distance_m:distance}:null;
   const {data:existing,error:readError}=await admin.from("attendance").select("id,legacy_id,check_in,check_out,legacy_data").eq("employee_id",employee.id).eq("work_date",workDate).maybeSingle();
   if(readError)throw readError;
   if(action==="check_in"&&existing?.check_in)return out(409,{error:"Absensi masuk hari ini sudah tercatat."});
