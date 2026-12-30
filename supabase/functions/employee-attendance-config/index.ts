@@ -13,8 +13,12 @@ Deno.serve(async(req)=>{
   const admin=createClient(url,secret,{auth:{persistSession:false}});
   const {data:profile}=await admin.from("profiles").select("role,employee_id").eq("id",auth.user.id).maybeSingle();
   if(profile?.role!=="employee"||!profile.employee_id)return out(403,{error:"Hanya akun karyawan."});
+  const {data:employee,error:employeeError}=await admin.from("employees").select("legacy_data").eq("id",profile.employee_id).maybeSingle();
+  if(employeeError)throw employeeError;
   const {data:row,error:settingError}=await admin.from("app_settings").select("settings").eq("id",true).maybeSingle();
-  if(settingError)throw settingError;const settings=row?.settings||{};
-  return out(200,{ok:true,kantor:settings.kantor||{},selfie:settings.selfie||{}});
+  if(settingError)throw settingError;const settings=row?.settings||{}, legacy=employee?.legacy_data||{};
+  const shifts=Array.isArray(settings.shift)?settings.shift:[];
+  const shift=shifts.find((x:any)=>x.id===legacy.shift)||shifts[0]||null;
+  return out(200,{ok:true,kantor:settings.kantor||{},selfie:settings.selfie||{},shift});
  }catch(_){return out(400,{error:"Pengaturan absensi tidak dapat dimuat."});}
 });
