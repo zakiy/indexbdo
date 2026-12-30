@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Migrasi Data Absensi</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#f5f6fa;color:#172033}
+*{box-sizing:border-box}body{margin:0;padding:28px 16px}.wrap{max-width:720px;margin:auto}.card{background:#fff;border:1px solid #e4e7ef;border-radius:16px;padding:24px;margin:16px 0;box-shadow:0 5px 20px #18213a0a}h1{font-size:25px;margin:0 0 8px}h2{font-size:18px;margin:0 0 12px}.muted{color:#667085;line-height:1.55}.field{display:block;width:100%;padding:12px;border:1px solid #cfd5e1;border-radius:9px;margin:8px 0 14px;font:inherit}button{border:0;border-radius:9px;background:#4f46e5;color:white;padding:12px 18px;font:600 15px inherit;cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}.secondary{background:#eef0ff;color:#3730a3}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.stat{background:#f7f8fc;padding:14px;border-radius:10px}.stat b{display:block;font-size:24px}.status{padding:12px;border-radius:9px;background:#f2f4f7;margin-top:14px;white-space:pre-wrap}.good{background:#ecfdf3;color:#067647}.bad{background:#fef3f2;color:#b42318}.hidden{display:none!important}small{color:#667085}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<main class="wrap">
+  <header class="card">
+    <h1>Migrasi Data Absensi</h1>
+    <p class="muted">Halaman sementara untuk memindahkan backup aplikasi lama ke database Supabase. Gunakan hanya akun admin yang sudah memiliki role admin.</p>
+  </header>
+  <section class="card" id="loginBox">
+    <h2>1. Masuk sebagai admin</h2>
+    <label for="email">Email admin Supabase</label>
+    <input class="field" id="email" type="email" value="Zakiy.w@gmail.com" autocomplete="email">
+    <button id="sendLink">Kirim tautan login</button>
+    <p class="muted">Tautan login dikirim ke email Anda. Buka tautan tersebut pada browser/perangkat yang sama dengan halaman ini. Password tidak diminta.</p>
+  </section>
+  <section class="card hidden" id="importBox">
+    <div class="row" style="justify-content:space-between">
+      <h2>2. Pilih backup dan impor</h2><button class="secondary" id="logout">Keluar</button>
+    </div>
+    <p class="muted" id="who"></p>
+    <label for="backup">Pilih file backup-absensi-2026-12-30.json</label>
+    <input class="field" id="backup" type="file" accept=".json,application/json">
+    <div class="stats">
+      <div class="stat"><b id="employees">—</b><small>Karyawan</small></div>
+      <div class="stat"><b id="attendance">—</b><small>Absensi</small></div>
+      <div class="stat"><b id="leaves">—</b><small>Pengajuan izin</small></div>
+    </div>
+    <p class="muted">Pastikan jumlahnya 9 karyawan, 420 absensi, dan 29 pengajuan izin. Impor dapat dijalankan ulang dengan ID backup yang sama (upsert), tetapi jangan mengubah data sumber.</p>
+    <button id="import" disabled>Impor ke Supabase</button>
+  </section>
+  <div class="status" id="status" role="status">Memeriksa sesi login…</div>
+</main>
+<script>
+(() => {
+  const SUPABASE_URL = 'https://rzfijgcqwnybndnayubm.supabase.co';
+  const SUPABASE_KEY = 'sb_publishable_gXgmCqybte5HrkL3M46mVQ_PziyY5OM';
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+  const $ = id => document.getElementById(id);
+  let backup = null;
+  const status = (message, kind='') => { $('status').textContent = message; $('status').className = 'status ' + kind; };
+  const showSession = async () => {
+    const { data, error } = await client.auth.getSession();
+    if (error) { status('Gagal memeriksa sesi: ' + error.message, 'bad'); return; }
+    const session = data.session;
+    $('loginBox').classList.toggle('hidden', !!session);
+    $('importBox').classList.toggle('hidden', !session);
+    if (session) {
+      $('who').textContent = 'Login sebagai: ' + (session.user.email || 'akun admin');
+      status('Login Supabase berhasil. Pilih file backup untuk memeriksa jumlah data.', 'good');
+    } else {
+      status('Belum login. Masukkan email admin untuk menerima tautan login.');
+    }
+  };
+  $('sendLink').addEventListener('click', async () => {
+    const email = $('email').value.trim();
+    if (!email) return status('Masukkan email admin.', 'bad');
+    $('sendLink').disabled = true;
+    status('Mengirim tautan login…');
+    const { error } = await client.auth.signInWithOtp({
+      email,
+      options: { emailRedirectTo: window.location.origin + '/migrasi-absensi.html', shouldCreateUser: false }
+    });
+    $('sendLink').disabled = false;
+    if (error) return status('Gagal mengirim tautan: ' + error.message, 'bad');
+    status('Tautan login telah diminta. Periksa email ' + email + ' lalu buka tautan pada browser ini.', 'good');
+  });
+  $('backup').addEventListener('change', async event => {
+    backup = null;
+    $('import').disabled = true;
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!Array.isArray(parsed.karyawan) || !Array.isArray(parsed.absen) || !Array.isArray(parsed.izin)) {
+        throw new Error('Struktur file tidak sesuai: karyawan, absen, dan izin harus berupa array.');
+      }
+      backup = parsed;
+      $('employees').textContent = parsed.karyawan.length;
+      $('attendance').textContent = parsed.absen.length;
+      $('leaves').textContent = parsed.izin.length;
+      if (parsed.contoh === true) throw new Error('File ini ditandai sebagai data contoh, bukan data asli.');
+      if (parsed.karyawan.length !== 9 || parsed.absen.length !== 420 || parsed.izin.length !== 29) {
+        throw new Error('Jumlah data tidak sesuai target yang sudah diperiksa. Impor dibatalkan untuk mencegah salah file.');
+      }
+      $('import').disabled = false;
+      status('File valid. Periksa jumlah data di atas, lalu tekan Impor ke Supabase.', 'good');
+    } catch (e) {
+      backup = null;
+      status('File tidak dapat digunakan: ' + e.message, 'bad');
+    }
+  });
+  $('import').addEventListener('click', async () => {
+    if (!backup) return;
+    if (!confirm('Impor 9 karyawan, 420 absensi, dan 29 pengajuan izin ke Supabase sekarang?')) return;
+    $('import').disabled = true;
+    status('Sedang mengimpor. Jangan tutup halaman…');
+    const { data, error } = await client.rpc('import_legacy_absensi', { p_backup: backup });
+    if (error) {
+      status('Impor gagal: ' + error.message + '\nData backup asli tidak diubah. Kirimkan pesan error ini kepada saya.', 'bad');
+      $('import').disabled = false;
+      return;
+    }
+    status('Hasil impor Supabase:\n' + JSON.stringify(data, null, 2) + '\n\nJangan hapus backup asli. Simpan hasil ini untuk pemeriksaan berikutnya.', 'good');
+  });
+  $('logout').addEventListener('click', async () => {
+    const { error } = await client.auth.signOut();
+    backup = null;
+    $('backup').value = '';
+    $('import').disabled = true;
+    if (error) status('Gagal keluar: ' + error.message, 'bad');
+    await showSession();
+  });
+  client.auth.onAuthStateChange(() => { setTimeout(showSession, 0); });
+  showSession();
+})();
+</script>
+</body>
+</html>
