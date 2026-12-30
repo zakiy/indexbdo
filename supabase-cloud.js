@@ -249,6 +249,23 @@
       finally { saving = false; if (queued) save(queued); }
     }, 900);
   }
+  async function resetAttendance(legacyEmployeeId, workDate) {
+    if (saving || queued) throw new Error('Tunggu sinkronisasi selesai sebelum reset.');
+    var auth = await db.auth.getUser();
+    if (auth.error || !auth.data.user) throw new Error('Sesi admin tidak valid.');
+    var profile = await db.from('profiles').select('role').eq('id', auth.data.user.id).maybeSingle();
+    if (profile.error || !profile.data || profile.data.role !== 'admin') throw new Error('Hanya admin yang boleh mereset absensi.');
+    var emp = await db.from('employees').select('id').eq('legacy_id', String(legacyEmployeeId)).maybeSingle();
+    if (emp.error || !emp.data) throw new Error('Data karyawan tidak ditemukan.');
+    var row = await db.from('attendance').select('id,check_in_selfie_path,check_out_selfie_path,selfie_path').eq('employee_id', emp.data.id).eq('work_date', workDate).maybeSingle();
+    if (row.error) throw row.error;
+    if (!row.data) return {deleted:0};
+    var del = await db.from('attendance').delete().eq('id', row.data.id).select('id');
+    if (del.error) throw del.error;
+    var paths = [row.data.check_in_selfie_path,row.data.check_out_selfie_path,row.data.selfie_path].filter(Boolean);
+    if (paths.length) await db.storage.from('attendance-selfies').remove(Array.from(new Set(paths)));
+    return {deleted:(del.data||[]).length};
+  }
   async function logout() { clearTimeout(timer); queued = null; await db.auth.signOut(); location.href = "koneksi-supabase.html"; }
-  window.AbsensiCloud = { start:start, save:save, logout:logout, getClient:function(){return db;} };
+  window.AbsensiCloud = { start:start, save:save, logout:logout, resetAttendance:resetAttendance, getClient:function(){return db;} };
 })();
