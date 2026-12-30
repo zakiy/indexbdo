@@ -132,7 +132,8 @@ async function showApp(){
  $('login').style.display='none';$('app').style.display='block';$('greeting').textContent='Halo, '+(profile.full_name||'Karyawan');await loadEmployeeProfile(profile.employee_id,profile.full_name);
  const needsSelfie=!!(portalSettings.selfie.pakai||portalSettings.selfie.wajib);
  $('cameraStart').hidden=!needsSelfie;tickClock();setInterval(tickClock,1000);
- await loadAttendance(profile.employee_id);await loadLeaves(profile.employee_id);\n await checkOfficeRadius();
+ await loadAttendance(profile.employee_id);await loadLeaves(profile.employee_id);
+ await checkOfficeRadius();
  db.channel('employee-portal-'+profile.employee_id)
  .on('postgres_changes',{event:'*',schema:'public',table:'attendance',filter:'employee_id=eq.'+profile.employee_id},()=>loadAttendance(profile.employee_id))
  .on('postgres_changes',{event:'*',schema:'public',table:'leave_requests',filter:'employee_id=eq.'+profile.employee_id},()=>loadLeaves(profile.employee_id))
