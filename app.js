@@ -559,7 +559,7 @@ var KONFIG = {
     } else if (a && a.foto) html += '<div id="fotoDetail" class="bantuan">Foto lama tersimpan di perangkat asal dan tidak tersedia di penyimpanan cloud.</div>';
     $('#detailHari').innerHTML = html;
     if (a && a.foto && !a.check_in_selfie_path) fotoAmbil(a.id).then(function (f) { if (f && $('#fotoDetail')) $('#fotoDetail').innerHTML = '<img class="foto-kecil" alt="Selfie masuk ' + esc(k.nama) + '" src="' + f + '">'; });
-    $('#detailHari [data-selfie-path]').forEach(function (button) {
+    $( '#detailHari [data-selfie-path]' ).forEach(function (button) {
       button.onclick = async function () {
         var target = $('#fotoDetail'), path = button.getAttribute('data-selfie-path');
         if (!target) return;
