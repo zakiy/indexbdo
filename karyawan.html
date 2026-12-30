@@ -65,7 +65,7 @@ async function showApp(){
  const {data:{user}}=await db.auth.getUser();
  if(!user)return;
  const {data:profile,error}=await db.from('profiles').select('full_name,role,employee_id').eq('id',user.id).maybeSingle();
- if(error||!profile||profile.role!=='employee'||!profile.employee_id){await db.auth.signOut();return;}
+ if(error||!profile||profile.role!=='employee'||!profile.employee_id){message('loginMsg','Sesi aktif bukan akun karyawan. Masukkan nomor HP dan PIN karyawan untuk melanjutkan.','error');return;}
  $('login').style.display='none';$('app').style.display='block';$('greeting').textContent='Halo, '+(profile.full_name||'Karyawan');
  await loadAttendance(profile.employee_id);await loadLeaves(profile.employee_id);
  db.channel('employee-portal-'+profile.employee_id)
