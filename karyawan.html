@@ -23,6 +23,7 @@ h1{font-size:clamp(24px,4vw,30px);margin:0 0 5px}h2{font-size:17px;margin:0 0 12
 #app{display:none}.small{font-size:13px;color:var(--muted)}.error{color:#b91c1c!important}.success{color:#15803d!important}.message{min-height:22px;text-align:center;margin-top:8px}
 .tabs{display:flex;gap:8px;margin:18px 0 14px;flex-wrap:wrap}.tabs button{width:auto;margin:0;padding:10px 16px;background:#fff;color:#475569;border:1px solid var(--line)}.tabs button.active{background:var(--brand);color:#fff;border-color:var(--brand)}
 .item{padding:14px 0;border-bottom:1px solid var(--line)}.item:last-child{border-bottom:0}.item b{display:block;margin-bottom:4px}.pill{font-size:12px;background:#eef2ff;color:#3730a3;padding:4px 9px;border-radius:99px;font-weight:700}
+.employee-profile{display:flex;align-items:center;gap:14px;margin-bottom:12px}.employee-avatar{width:66px;height:66px;flex:0 0 66px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:var(--utama-lembut);color:var(--utama-teks);font-size:21px;font-weight:800;border:2px solid var(--garis)}.employee-avatar img{width:100%;height:100%;object-fit:cover}.employee-avatar img[hidden]{display:none}.employee-profile h2{margin:0 0 5px}.employee-profile p{font-size:13px}
 .period-list{display:grid;gap:10px}.period-folder{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;margin:0;padding:15px 16px;text-align:left;background:var(--kartu);color:var(--teks);border:1px solid var(--garis);border-radius:14px;box-shadow:none}.period-folder-main{display:flex;align-items:center;gap:12px;min-width:0}.period-folder-icon{width:40px;height:40px;flex:0 0 40px;border-radius:12px;display:grid;place-items:center;background:var(--utama-lembut);font-size:20px}.period-folder b{display:block;margin:0 0 3px}.period-folder small{color:var(--redup);font-size:12px}.period-count{white-space:nowrap;color:var(--redup);font-size:12px;font-weight:700}.period-detail-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}.period-back{width:auto;margin:0;padding:9px 12px;background:var(--lembut);color:var(--teks);border:1px solid var(--garis)}
 label{display:block;font-weight:650;margin:14px 0 7px}input,select,textarea{font:inherit;width:100%;padding:12px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#172033}button{font:inherit;width:100%;padding:13px;border:0;border-radius:11px;background:var(--brand);color:white;font-weight:750;margin-top:14px;cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.logout{width:auto!important;margin:0!important;padding:10px 15px!important;background:#fff!important;color:#334155!important;border:1px solid var(--line)!important}
 .login-card{width:min(100%,480px);margin:8vh auto}.login-card h1{font-size:26px}.login-card button{margin-top:20px}
@@ -59,7 +60,7 @@ button{font-family:var(--tema-font,system-ui,sans-serif)}
 <div class="card hero"><div class="hero-main"><p id="todayDate" class="today">Memuat tanggal…</p><div id="liveClock" class="clock">--:--:--</div><p id="todayStatus" class="statusline">Memeriksa status absensi…</p>
 
 </div>
-<div><h2 id="greeting">Halo</h2><p>Aktifkan kamera, posisikan wajah di dalam frame, lalu tekan tombol absen tepat di bawah foto.</p><button type="button" id="cameraStart" class="camera-btn">Aktifkan kamera selfie</button><video id="camera" class="camera" autoplay playsinline muted hidden></video>
+<div><div class="employee-profile"><div class="employee-avatar"><img id="employeePhoto" alt="Foto profil karyawan" hidden><span id="employeeInitials">?</span></div><div><h2 id="greeting">Halo</h2><p>Portal kehadiran pribadi</p></div></div><p>Aktifkan kamera, posisikan wajah di dalam frame, lalu tekan tombol absen tepat di bawah foto.</p><button type="button" id="cameraStart" class="camera-btn">Aktifkan kamera selfie</button><video id="camera" class="camera" autoplay playsinline muted hidden></video>
 <div class="ring-wrap"><svg class="ring" viewBox="0 0 220 220" aria-hidden="true"><circle class="track" cx="110" cy="110" r="102"/><circle class="progress" cx="110" cy="110" r="102"/></svg><button type="button" id="attendanceAction" disabled><span class="att-icon">↘</span><span>Memuat…</span><small class="hint">Mohon tunggu</small></button></div>
 <div class="checks"><span id="gpsCheck" class="check">Lokasi GPS</span><span id="selfieCheck" class="check">Selfie</span></div><p id="attendanceMsg" class="small message" role="status"></p>
 <div class="stats"><div class="stat"><small>Jam masuk</small><b id="checkInTime">--:--</b></div><div class="stat"><small>Jam pulang</small><b id="checkOutTime">--:--</b></div></div></div></div>
@@ -78,6 +79,17 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=s=>s?new Date(s+'T00:00:00').toLocaleDateString('id-ID',{day:'2-digit',month:'long',year:'numeric'}):'-';
 let employeeId=null, portalSettings={kantor:{},selfie:{}}, todayRecord=null, cameraStream=null, attendanceRows=[], leaveRows=[], attendanceMonth=null, leaveMonth=null;
 function message(id,text,kind){$(id).textContent=text;$(id).className=kind||'small';}
+async function loadEmployeeProfile(id, fallbackName){
+ try{
+  const {data,error}=await db.from('employees').select('name,legacy_data').eq('id',id).maybeSingle();
+  if(error||!data)return;
+  const name=data.name||fallbackName||'Karyawan';
+  $('greeting').textContent='Halo, '+name;
+  $('employeeInitials').textContent=name.trim().split(/\\s+/).slice(0,2).map(x=>x.charAt(0)).join('').toUpperCase()||'?';
+  const photo=data.legacy_data&&data.legacy_data.foto;
+  if(typeof photo==='string'&&photo){const img=$('employeePhoto');img.onload=()=>{img.hidden=false;$('employeeInitials').hidden=true;};img.onerror=()=>{img.hidden=true;$('employeeInitials').hidden=false;};img.src=photo;}
+ }catch(e){console.warn('Foto profil karyawan belum dapat dimuat',e);}
+}
 async function showApp(){
  const {data:{user}}=await db.auth.getUser();
  if(!user)return;
@@ -87,7 +99,7 @@ async function showApp(){
  const cfg=await db.functions.invoke('employee-attendance-config',{body:{}});
  if(cfg.error||!cfg.data||!cfg.data.ok){message('loginMsg','Pengaturan absensi belum dapat dimuat. Periksa koneksi lalu login kembali.','error');return;}
  portalSettings={kantor:cfg.data.kantor||{},selfie:cfg.data.selfie||{}};
- $('login').style.display='none';$('app').style.display='block';$('greeting').textContent='Halo, '+(profile.full_name||'Karyawan');
+ $('login').style.display='none';$('app').style.display='block';$('greeting').textContent='Halo, '+(profile.full_name||'Karyawan');await loadEmployeeProfile(profile.employee_id,profile.full_name);
  const needsSelfie=!!(portalSettings.selfie.pakai||portalSettings.selfie.wajib);
  $('cameraStart').hidden=!needsSelfie;tickClock();setInterval(tickClock,1000);
  await loadAttendance(profile.employee_id);await loadLeaves(profile.employee_id);
