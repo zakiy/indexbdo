@@ -550,8 +550,30 @@ var KONFIG = {
         '<dt>Lokasi</dt><dd>' + (a.lokasi ? (a.lokasi.jarak != null ? a.lokasi.jarak + ' m dari kantor' : a.lokasi.lat + ', ' + a.lokasi.lng) : '—') + '</dd><dt>Lewat</dt><dd>' + (a.sumber === 'kiosk' ? 'Kiosk' : 'HP pribadi') + '</dd></dl><div id="fotoDetail"></div>';
     } else if (z) html += '<p><b>' + LABEL[z.jenis] + ':</b> ' + esc(z.alasan) + '</p>';
     else html += '<p class="redup">' + (s === 'libur' ? 'Hari libur karyawan ini.' : s === 'alpa' ? 'Tidak ada absen dan tidak ada izin.' : 'Belum ada data.') + '</p>';
+    if (a && (a.check_in_selfie_path || a.check_out_selfie_path)) {
+      html += '<div class="baris-aksi" style="margin-top:12px;flex-wrap:wrap">' +
+        (a.check_in_selfie_path ? '<button type="button" class="btn" data-selfie-path="' + esc(a.check_in_selfie_path) + '" data-selfie-label="Selfie masuk">Lihat selfie masuk</button>' : '') +
+        (a.check_out_selfie_path ? '<button type="button" class="btn" data-selfie-path="' + esc(a.check_out_selfie_path) + '" data-selfie-label="Selfie pulang">Lihat selfie pulang</button>' : '') +
+        '</div><div id="fotoDetail" style="margin-top:12px"></div>';
+    } else if (a && a.foto) html += '<div id="fotoDetail" class="bantuan">Foto lama tersimpan di perangkat asal dan tidak tersedia di penyimpanan cloud.</div>';
     $('#detailHari').innerHTML = html;
-    if (a && a.foto) fotoAmbil(a.id).then(function (f) { if (f && $('#fotoDetail')) $('#fotoDetail').innerHTML = '<img class="foto-kecil" alt="Selfie masuk ' + esc(k.nama) + '" src="' + f + '">'; });
+    if (a && a.foto && !a.check_in_selfie_path) fotoAmbil(a.id).then(function (f) { if (f && $('#fotoDetail')) $('#fotoDetail').innerHTML = '<img class="foto-kecil" alt="Selfie masuk ' + esc(k.nama) + '" src="' + f + '">'; });
+    $('#detailHari [data-selfie-path]').forEach(function (button) {
+      button.onclick = async function () {
+        var target = $('#fotoDetail'), path = button.getAttribute('data-selfie-path');
+        if (!target) return;
+        target.textContent = 'Memuat foto selfie…';
+        try {
+          var client = window.AbsensiCloud && window.AbsensiCloud.getClient();
+          if (!client) throw new Error('Koneksi Supabase belum tersedia.');
+          var result = await client.storage.from('attendance-selfies').createSignedUrl(path, 120);
+          if (result.error) throw result.error;
+          target.innerHTML = '<p><b>' + esc(button.getAttribute('data-selfie-label')) + '</b></p><img class="foto-kecil" style="width:min(100%,420px);height:auto;max-height:520px;object-fit:contain" alt="' + esc(button.getAttribute('data-selfie-label')) + ' ' + esc(k.nama) + '" src="' + result.data.signedUrl + '">';
+        } catch (error) {
+          target.textContent = 'Foto tidak dapat dibuka: ' + (error.message || error);
+        }
+      };
+    });
   }
 
   // ---------- REKAP ----------
