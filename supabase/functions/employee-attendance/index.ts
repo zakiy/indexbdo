@@ -48,7 +48,7 @@ Deno.serve(async(req)=>{
   let image=null;if(body.selfie)image=decodeImage(body.selfie);
   if(selfieSettings.wajib&&!image)return out(400,{error:"Foto selfie wajib diambil sebelum absen."});
   const workDate=jakartaDate(),now=new Date().toISOString(),gps=hasCoords?{lat,lng,distance_m:distance}:null;
-  const {data:existing,error:readError}=await admin.from("attendance").select("id,check_in,check_out,legacy_data").eq("employee_id",employee.id).eq("work_date",workDate).maybeSingle();
+  const {data:existing,error:readError}=await admin.from("attendance").select("id,legacy_id,check_in,check_out,legacy_data").eq("employee_id",employee.id).eq("work_date",workDate).maybeSingle();
   if(readError)throw readError;
   if(action==="check_in"&&existing?.check_in)return out(409,{error:"Absensi masuk hari ini sudah tercatat."});
   if(action==="check_out"&&!existing?.check_in)return out(409,{error:"Anda belum melakukan absen masuk hari ini."});
@@ -60,7 +60,7 @@ Deno.serve(async(req)=>{
   }
   if(action==="check_in"){
    if(existing?.check_in)return out(409,{error:"Absensi masuk hari ini sudah tercatat."});
-   const payload={check_in:now,check_in_lat:hasCoords?lat:null,check_in_lng:hasCoords?lng:null,check_in_selfie_path:uploadedPath||null,selfie_path:uploadedPath||null,legacy_data:{...(existing?.legacy_data||{}),sumber:"hp",foto:!!uploadedPath,check_in_lokasi:gps,check_in_selfie_path:uploadedPath||null}};
+   const payload={legacy_id:existing?.legacy_id||("mobile-"+employee.id+"-"+workDate),check_in:now,check_in_lat:hasCoords?lat:null,check_in_lng:hasCoords?lng:null,check_in_selfie_path:uploadedPath||null,selfie_path:uploadedPath||null,legacy_data:{...(existing?.legacy_data||{}),sumber:"hp",foto:!!uploadedPath,lokasi:gps,check_in_lokasi:gps,check_in_selfie_path:uploadedPath||null}};
    let saved;
    if(existing)saved=await admin.from("attendance").update(payload).eq("id",existing.id).is("check_in",null).select("id").maybeSingle();
    else saved=await admin.from("attendance").insert({employee_id:employee.id,work_date:workDate,...payload}).select("id").maybeSingle();
@@ -69,7 +69,7 @@ Deno.serve(async(req)=>{
   }else{
    if(!existing?.check_in)return out(409,{error:"Anda belum melakukan absen masuk hari ini."});
    if(existing.check_out)return out(409,{error:"Absensi pulang hari ini sudah tercatat."});
-   const {data:saved,error}=await admin.from("attendance").update({check_out:now,check_out_lat:hasCoords?lat:null,check_out_lng:hasCoords?lng:null,check_out_selfie_path:uploadedPath||null,legacy_data:{...(existing.legacy_data||{}),sumber:"hp",foto:!!(uploadedPath||existing.legacy_data?.foto),check_out_lokasi:gps,check_out_selfie_path:uploadedPath||null}}).eq("id",existing.id).is("check_out",null).select("id").maybeSingle();
+   const {data:saved,error}=await admin.from("attendance").update({check_out:now,check_out_lat:hasCoords?lat:null,check_out_lng:hasCoords?lng:null,check_out_selfie_path:uploadedPath||null,legacy_data:{...(existing.legacy_data||{}),sumber:"hp",foto:!!(uploadedPath||existing.legacy_data?.foto),lokasiPulang:gps,check_out_lokasi:gps,check_out_selfie_path:uploadedPath||null}}).eq("id",existing.id).is("check_out",null).select("id").maybeSingle();
    if(error)throw error;if(!saved){if(uploadedPath)await admin.storage.from("attendance-selfies").remove([uploadedPath]);return out(409,{error:"Absensi pulang sudah diproses dari perangkat lain."});}
   }
   return out(200,{ok:true,action,work_date:workDate,recorded_at:now,distance_m:distance});
