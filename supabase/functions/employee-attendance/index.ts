@@ -86,7 +86,16 @@ Deno.serve(async(req)=>{
   }else{
    if(!existing?.check_in)return out(409,{error:"Anda belum melakukan absen masuk hari ini."});
    if(existing.check_out)return out(409,{error:"Absensi pulang hari ini sudah tercatat."});
-   const {data:saved,error}=await admin.from("attendance").update({check_out:now,check_out_lat:hasCoords?lat:null,check_out_lng:hasCoords?lng:null,check_out_selfie_path:uploadedPath||null,legacy_data:{...(existing.legacy_data||{}),sumber:"hp",foto:!!(uploadedPath||existing.legacy_data?.foto),lokasiPulang:gps,check_out_lokasi:gps,check_out_selfie_path:uploadedPath||null}}).eq("id",existing.id).is("check_out",null).select("id").maybeSingle();
+      // Overtime starts one hour after the scheduled shift end.
+   let scheduledEnd:Date|null=null;
+   if(employeeShift?.pulang){
+    scheduledEnd=new Date(workDate+"T"+employeeShift.pulang.slice(0,5)+":00+07:00");
+    if(overnight)scheduledEnd=new Date(scheduledEnd.getTime()+24*60*60*1000);
+   }
+   const overtimeStart=scheduledEnd?new Date(scheduledEnd.getTime()+60*60*1000):null;
+   const overtimeMinutes=overtimeStart?Math.max(0,Math.floor((Date.now()-overtimeStart.getTime())/60000)):0;
+   const overtimeStartIso=overtimeStart?overtimeStart.toISOString():null;
+   const {data:saved,error}=await admin.from("attendance").update({check_out:now,check_out_lat:hasCoords?lat:null,check_out_lng:hasCoords?lng:null,check_out_selfie_path:uploadedPath||null,legacy_data:{...(existing.legacy_data||{}),sumber:"hp",foto:!!(uploadedPath||existing.legacy_data?.foto),lokasiPulang:gps,check_out_lokasi:gps,check_out_selfie_path:uploadedPath||null,lembur:overtimeMinutes,overtime_minutes:overtimeMinutes,overtime_start:overtimeStartIso}}).eq("id",existing.id).is("check_out",null).select("id").maybeSingle();
    if(error)throw error;if(!saved){if(uploadedPath)await admin.storage.from("attendance-selfies").remove([uploadedPath]);return out(409,{error:"Absensi pulang sudah diproses dari perangkat lain."});}
   }
   return out(200,{ok:true,action,work_date:workDate,recorded_at:now,distance_m:distance});
