@@ -266,7 +266,7 @@
     if (paths.length) await db.storage.from('attendance-selfies').remove(Array.from(new Set(paths)));
     return {deleted:(del.data||[]).length};
   }
-  async function editAttendanceTimes(legacyEmployeeId, workDate, checkIn, checkOut) {
+  async function editAttendanceTimes(legacyEmployeeId, workDate, checkIn, checkOut, shiftSchedule) {
     if (saving || queued) throw new Error('Tunggu sinkronisasi selesai sebelum mengedit jam.');
     var auth = await db.auth.getUser();
     if (auth.error || !auth.data.user) throw new Error('Sesi admin tidak valid.');
@@ -275,8 +275,9 @@
     var emp = await db.from('employees').select('id').eq('legacy_id',String(legacyEmployeeId)).maybeSingle();
     if (emp.error || !emp.data) throw new Error('Data karyawan tidak ditemukan.');
     var found = await db.from('attendance').select('id,legacy_data').eq('employee_id',emp.data.id).eq('work_date',workDate).maybeSingle();
-    if (found.error || !found.data) throw found.error || new Error('Catatan absensi tidak ditemukan.');
-    var legacy = Object.assign({},found.data.legacy_data||{});
+    if (found.error) throw found.error;
+    var legacy = Object.assign({},found.data && found.data.legacy_data || {});
+    if (!found.data) legacy = {id:'admin-'+legacyEmployeeId+'-'+workDate,kid:String(legacyEmployeeId),tgl:workDate,jadwal:shiftSchedule||{},masuk:null,pulang:null};
     var jadwal = legacy.jadwal || {};
     var batasPulang = null;
     if (jadwal.masuk && jadwal.pulang) {
@@ -291,7 +292,10 @@
       throw new Error('Jam pulang belum dapat diedit. Admin baru bisa mengubahnya setelah jadwal pulang dan tanggal lintas hari terlewati; karyawan tetap dapat absen pulang real-time.');
     }
     legacy.masuk=checkIn; legacy.pulang=canEditCheckout ? checkOut : currentCheckout;
-    var upd = await db.from('attendance').update({check_in:checkIn,check_out:canEditCheckout ? checkOut : currentCheckout,legacy_data:legacy}).eq('id',found.data.id).select('id');
+    var payload={employee_id:emp.data.id,work_date:workDate,check_in:checkIn,check_out:canEditCheckout ? checkOut : currentCheckout,legacy_data:legacy};
+    var upd = found.data
+      ? await db.from('attendance').update(payload).eq('id',found.data.id).select('id')
+      : await db.from('attendance').insert(payload).select('id');
     if (upd.error) throw upd.error;
     if (!upd.data || !upd.data.length) throw new Error('Perubahan ditolak oleh kebijakan akses database.');
     return {updated:true};
