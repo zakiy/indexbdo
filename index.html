@@ -211,9 +211,9 @@
         <div class="tombol-data">
           <button class="btn" id="eksporAbsen"><svg><use href="#i-unduh"/></svg>Ekspor absen (CSV)</button>
           <button class="btn" id="backup"><svg><use href="#i-unduh"/></svg>Backup JSON</button>
-          <label class="btn" for="pulihkan"><svg><use href="#i-unggah"/></svg>Pulihkan JSON</label><input type="file" id="pulihkan" accept="application/json,.json" class="sr">
-          <button class="btn" id="isiContoh">Isi data contoh</button>
-          <button class="btn bahaya" id="hapusSemua"><svg><use href="#i-hapus"/></svg>Hapus semua data</button>
+          <label class="btn" aria-disabled="true" title="Pemulihan backup dinonaktifkan pada mode database online">Pulihkan JSON (nonaktif)</label><input type="file" id="pulihkan" accept="application/json,.json" class="sr" disabled>
+          <button class="btn" id="isiContoh" disabled title="Data contoh dinonaktifkan pada database online">Isi data contoh (nonaktif)</button>
+          <button class="btn bahaya" id="hapusSemua" disabled title="Penghapusan massal dinonaktifkan untuk melindungi data cloud"><svg><use href="#i-hapus"/></svg>Hapus semua data (nonaktif)</button>
         </div>
         <p class="bantuan" id="infoPWA">Pasang di layar utama: buka lewat https lalu pilih “Tambahkan ke Layar Utama”.</p>
       </div>
