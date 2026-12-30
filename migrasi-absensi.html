@@ -92,7 +92,7 @@
       $('employees').textContent = parsed.karyawan.length;
       $('attendance').textContent = parsed.absen.length;
       $('leaves').textContent = parsed.izin.length;
-      if (parsed.contoh === true) throw new Error('File ini ditandai sebagai data contoh, bukan data asli.');
+      if (backup.contoh === true) throw new Error('File ini ditandai sebagai data contoh, bukan data asli.');
       if (parsed.karyawan.length !== 9 || parsed.absen.length !== 420 || parsed.izin.length !== 29) {
         throw new Error('Jumlah data tidak sesuai target yang sudah diperiksa. Impor dibatalkan untuk mencegah salah file.');
       }
