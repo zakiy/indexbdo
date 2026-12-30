@@ -88,6 +88,7 @@
       x.dari = r.start_date || x.dari;
       x.sampai = r.end_date || x.sampai;
       x.status = oldStatus(r.status);
+      x.diproses = r.reviewed_at || x.diproses || null;
       x.alasan = r.reason || x.alasan || '';
       x.t = r.created_at || x.t || new Date().toISOString();
       return x;
@@ -114,7 +115,7 @@
     var results = await Promise.all([
       allRows('employees','id,legacy_id,name,position,phone,active,legacy_data'),
       allRows('attendance','id,legacy_id,employee_id,work_date,check_in,check_out,check_in_selfie_path,check_out_selfie_path,legacy_data'),
-      allRows('leave_requests','id,legacy_id,employee_id,leave_type,start_date,end_date,reason,status,created_at,legacy_data'),
+      allRows('leave_requests','id,legacy_id,employee_id,leave_type,start_date,end_date,reason,status,created_at,reviewed_at,legacy_data'),
       db.from('app_settings').select('id,company_name,settings').eq('id',true).maybeSingle()
     ]);
     if (results[3].error) throw results[3].error;
@@ -172,7 +173,7 @@
     var leaves = data.izin.map(function (x) {
       return {id:leaveIds[String(x.id)] || uuid(),legacy_id:String(x.id),employee_id:employeeId[String(x.kid)],leave_type:x.jenis,
         start_date:x.dari,end_date:x.sampai,reason:x.alasan || '',status:dbStatus(x.status),
-        created_at:x.t || new Date().toISOString(),legacy_data:Object.assign({},x)};
+        created_at:x.t || new Date().toISOString(),reviewed_at:dbStatus(x.status)==='pending'?null:(x.diproses || new Date().toISOString()),legacy_data:Object.assign({},x)};
     }).filter(function(x){return !!x.employee_id && !!x.start_date && !!x.end_date;});
     for (var k=0;k<leaves.length;k+=100) {
       var z = await db.from('leave_requests').upsert(leaves.slice(k,k+100),{onConflict:'id'});
