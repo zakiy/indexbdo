@@ -277,10 +277,10 @@ async function checkOfficeRadius(){
 function captureSelfie(){
  const video=$('camera');
  if(!cameraStream||!video.videoWidth) return null;
- const scale=Math.min(1,960/video.videoWidth),canvas=document.createElement('canvas');
+ const scale=Math.min(1,480/video.videoWidth),canvas=document.createElement('canvas');
  canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
- return canvas.toDataURL('image/jpeg',0.78);
+ return canvas.toDataURL('image/jpeg',0.65);
 }
 async function submitAttendance(){
  const btn=$('attendanceAction');btn.disabled=true;btn.innerHTML='<span class="att-icon">…</span><span>Memproses</span>';message('attendanceMsg','Memproses absensi…');
