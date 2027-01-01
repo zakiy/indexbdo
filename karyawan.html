@@ -150,7 +150,7 @@ function renderAttendance(){
  if(attendanceMonth){
   const group=groups.find(g=>g.key===attendanceMonth);
   if(!group){attendanceMonth=null;return renderAttendance();}
-  $('attendanceList').innerHTML='<div class="period-detail-head"><button type="button" class="period-back" data-back>← Kembali</button><b>'+esc(periodTitle(group.key))+'</b></div>'+group.rows.map(x=>'<div class="item"><b>'+esc(date(x.work_date))+'</b><span class="small">Masuk: '+esc(formatTime(x.check_in))+' · Pulang: '+esc(formatTime(x.check_out))+'</span>'+(Number(x.legacy_data&&x.legacy_data.lembur)>0?'<p class="small success">Lembur: '+esc(formatDuration(x.legacy_data.lembur))+'</p>':'')+'</div>').join('');
+  $('attendanceList').innerHTML='<div class="period-detail-head"><button type="button" class="period-back" data-back>← Kembali</button><b>'+esc(periodTitle(group.key))+'</b></div>'+group.rows.map(x=>'<div class="item"><b>'+esc(date(x.work_date))+(x.legacy_data&&x.legacy_data.piket?' <span class="pill">Piket</span>':'')+'</b><span class="small">Masuk: '+esc(formatTime(x.check_in))+' · Pulang: '+esc(formatTime(x.check_out))+'</span>'+(Number(x.legacy_data&&x.legacy_data.lembur)>0?'<p class="small success">Lembur: '+esc(formatDuration(x.legacy_data.lembur))+'</p>':'')+'</div>').join('');
   return;
  }
  $('attendanceList').innerHTML='<div class="period-list">'+groups.map(g=>'<button type="button" class="period-folder" data-period="'+esc(g.key)+'"><span class="period-folder-main"><span class="period-folder-icon">📁</span><span><b>'+esc(periodTitle(g.key))+'</b><small>Riwayat absensi periode ini</small></span></span><span class="period-count">'+g.rows.length+' hari ›</span></button>').join('')+'</div>';
@@ -325,7 +325,8 @@ async function submitAttendance(){
   const {data,error}=await db.functions.invoke('employee-attendance',{body:{action,lat:gps?.lat??null,lng:gps?.lng??null,selfie}});
   if(error)throw new Error(data?.error||error.message||'Absensi gagal disimpan.');
   if(data?.error)throw new Error(data.error);
-  message('attendanceMsg',action==='check_in'?'Absen masuk berhasil tercatat.':'Absen pulang berhasil tercatat.','success');
+  const piketText=data?.is_piket?(action==='check_in'?'Anda Masuk Piket':'Anda Selesai Piket'):(action==='check_in'?'Absen masuk berhasil tercatat.':'Absen pulang berhasil tercatat.');
+  message('attendanceMsg',piketText,'success');
   if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;$('camera').hidden=true;}
   await loadAttendance(employeeId);
  }catch(e){message('attendanceMsg',e.message||'Absensi gagal.','error');}
