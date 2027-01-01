@@ -508,6 +508,38 @@ var KONFIG = {
   }
   setInterval(detik, 1000);
 
+  // ---------- LIBUR NASIONAL & CUTI BERSAMA ----------
+  // Tanggal 2027 mengikuti SKB 3 Menteri; tahun berikutnya ditambahkan setelah SKB resmi terbit.
+  var KALENDER_LIBUR = {
+    '2027-01-01': { jenis: 'nasional', nama: 'Tahun Baru 2027 Masehi' },
+    '2027-01-05': { jenis: 'nasional', nama: 'Isra Mikraj Nabi Muhammad SAW 1448 H' },
+    '2027-02-05': { jenis: 'bersama', nama: 'Cuti bersama Tahun Baru Imlek 2578 Kongzili' },
+    '2027-02-06': { jenis: 'nasional', nama: 'Tahun Baru Imlek 2578 Kongzili' },
+    '2027-03-08': { jenis: 'nasional', nama: 'Hari Suci Nyepi (Tahun Baru Saka 1949)' },
+    '2027-03-09': { jenis: 'bersama', nama: 'Cuti bersama Idulfitri 1448 H' },
+    '2027-03-10': { jenis: 'nasional', nama: 'Idulfitri 1448 H' },
+    '2027-03-11': { jenis: 'nasional', nama: 'Idulfitri 1448 H' },
+    '2027-03-12': { jenis: 'bersama', nama: 'Cuti bersama Idulfitri 1448 H' },
+    '2027-03-15': { jenis: 'bersama', nama: 'Cuti bersama Idulfitri 1448 H' },
+    '2027-03-25': { jenis: 'bersama', nama: 'Cuti bersama Wafat Yesus Kristus' },
+    '2027-03-26': { jenis: 'nasional', nama: 'Wafat Yesus Kristus' },
+    '2027-03-28': { jenis: 'nasional', nama: 'Kebangkitan Yesus Kristus (Paskah)' },
+    '2027-05-01': { jenis: 'nasional', nama: 'Hari Buruh Internasional' },
+    '2027-05-06': { jenis: 'nasional', nama: 'Kenaikan Yesus Kristus' },
+    '2027-05-17': { jenis: 'nasional', nama: 'Iduladha 1448 H' },
+    '2027-05-18': { jenis: 'bersama', nama: 'Cuti bersama Iduladha 1448 H' },
+    '2027-05-19': { jenis: 'bersama', nama: 'Cuti bersama Hari Raya Waisak 2571 BE' },
+    '2027-05-20': { jenis: 'nasional', nama: 'Hari Raya Waisak 2571 BE' },
+    '2027-06-01': { jenis: 'nasional', nama: 'Hari Lahir Pancasila' },
+    '2027-06-06': { jenis: 'nasional', nama: '1 Muharam Tahun Baru Islam 1449 H' },
+    '2027-08-15': { jenis: 'nasional', nama: 'Maulid Nabi Muhammad SAW' },
+    '2027-08-17': { jenis: 'nasional', nama: 'Proklamasi Kemerdekaan RI' },
+    '2027-12-24': { jenis: 'bersama', nama: 'Cuti bersama Kelahiran Yesus Kristus (Natal)' },
+    '2027-12-25': { jenis: 'nasional', nama: 'Kelahiran Yesus Kristus (Natal)' },
+    '2027-12-26': { jenis: 'nasional', nama: 'Isra Mikraj Nabi Muhammad SAW 1449 H' }
+  };
+  function infoLibur(tgl) { return KALENDER_LIBUR[tgl] || null; }
+
   // ---------- KALENDER ----------
   var kalK = null, kalBulan = new Date(); kalBulan.setDate(1);
   var tglDipilih = null;
@@ -527,13 +559,15 @@ var KONFIG = {
     var html = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(function (h) { return '<span class="hd" role="columnheader">' + h + '</span>'; }).join('');
     for (var i = 0; i < awalSen; i++) html += '<span class="hari kosong" aria-hidden="true"></span>';
     for (var t = 1; t <= akhir; t++) {
-      var tgl = th + '-' + dua(bl + 1) + '-' + dua(t), s = statusHari(k, tgl), a = absenTgl(k.id, tgl);
-      var lbl = t + ' ' + BULAN_P[bl] + ': ' + (LABEL[s] || 'tidak ada data') + (a ? ', masuk ' + jamDari(a.masuk) : '');
-      html += '<button class="hari ' + (s || 'nanti') + (tgl === hariIni ? ' kini' : '') + (tgl === tglDipilih ? ' dipilih' : '') + '" style="--i:' + t + '" data-t="' + tgl + '" aria-label="' + esc(lbl) + '">' + t + (a ? '<small>' + jamDari(a.masuk) + '</small>' : '') + '</button>';
+      var tgl = th + '-' + dua(bl + 1) + '-' + dua(t), s = statusHari(k, tgl), a = absenTgl(k.id, tgl), libur = infoLibur(tgl);
+      var lbl = t + ' ' + BULAN_P[bl] + ': ' + (libur ? libur.nama + (libur.jenis === 'bersama' ? ' (cuti bersama)' : ' (libur nasional)') + '. ' : '') + (LABEL[s] || 'tidak ada data') + (a ? ', masuk ' + jamDari(a.masuk) : '');
+      var kelasLibur = libur ? (libur.jenis === 'nasional' ? ' libur-nasional' : ' cuti-bersama') : '';
+      html += '<button class="hari ' + (s || 'nanti') + kelasLibur + (tgl === hariIni ? ' kini' : '') + (tgl === tglDipilih ? ' dipilih' : '') + '" style="--i:' + t + '" data-t="' + tgl + '" aria-label="' + esc(lbl) + '" title="' + esc(libur ? libur.nama : lbl) + '">' + t + (a ? '<small>' + jamDari(a.masuk) + '</small>' : '') + (libur ? '<i class="penanda-libur" aria-hidden="true"></i>' : '') + '</button>';
     }
     $('#kalGrid').innerHTML = html;
     $$('#kalGrid .hari[data-t]').forEach(function (b) { b.onclick = function () { tglDipilih = b.getAttribute('data-t'); $$('#kalGrid .dipilih').forEach(function (x) { x.classList.remove('dipilih'); }); b.classList.add('dipilih'); detailHari(k, tglDipilih); }; });
-    $('#legendaKal').innerHTML = ['hadir', 'telat', 'izin', 'sakit', 'cuti', 'alpa', 'libur'].map(function (s) { return '<li><i style="background:' + WARNA_ST[s] + '"></i>' + LABEL[s] + '</li>'; }).join('');
+    $('#legendaKal').innerHTML = ['hadir', 'telat', 'izin', 'sakit', 'cuti', 'alpa', 'libur'].map(function (s) { return '<li><i style="background:' + WARNA_ST[s] + '"></i>' + LABEL[s] + '</li>'; }).join('') +
+      '<li><i class="legenda-libur-nasional"></i>Libur nasional</li><li><i class="legenda-cuti-bersama"></i>Cuti bersama</li>';
     var bag = [{ label: 'Tepat waktu', n: r.hadir - r.telat, warna: 'var(--s-hadir)' }, { label: 'Telat', n: r.telat, warna: 'var(--s-telat)' }, { label: 'Izin/sakit/cuti', n: r.izin + r.sakit + r.cuti, warna: 'var(--s-izin)' }, { label: 'Alpa', n: r.alpa, warna: 'var(--s-alpa)' }];
     var tot = r.hadir + r.izin + r.sakit + r.cuti + r.alpa;
     donat($('#donatKal'), bag, tot, r.hadir + '/' + tot, 'hari hadir');
@@ -544,6 +578,8 @@ var KONFIG = {
   function detailHari(k, tgl) {
     var a = absenTgl(k.id, tgl), s = statusHari(k, tgl), z = izinPada(k.id, tgl), d = dariKunci(tgl);
     var html = '<h3>' + tglPanjang(d) + ' ' + chip(s) + '</h3>';
+    var libur = infoLibur(tgl);
+    if (libur) html += '<p class="keterangan-libur ' + (libur.jenis === 'nasional' ? 'nasional' : 'bersama') + '"><b>' + (libur.jenis === 'nasional' ? 'Libur nasional' : 'Cuti bersama') + '</b><br>' + esc(libur.nama) + '</p>';
     if (!a && s === 'alpa') {
       var shiftAlpa = D.shift.filter(function(sh){return sh.id===k.shift;})[0] || null;
       a = {id:'admin-'+k.id+'-'+tgl,kid:k.id,tgl:tgl,masuk:null,pulang:null,telat:0,lembur:0,jadwal:shiftAlpa?{masuk:shiftAlpa.masuk,pulang:shiftAlpa.pulang}:{}};
