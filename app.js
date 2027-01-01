@@ -801,10 +801,10 @@ var KONFIG = {
         if (halAktif === 'monitoring') renderMonitoring();
       }).subscribe();
   }
-  $('.seg[data-monitor-filter]').forEach(function (b) {
+  $$('.seg[data-monitor-filter]').forEach(function (b) {
     b.onclick = function () {
       filterKonfirmasiTerlambat = b.getAttribute('data-monitor-filter');
-      $('.seg[data-monitor-filter]').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
+      $$('.seg[data-monitor-filter]').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
       renderMonitoring();
     };
   });
@@ -831,7 +831,7 @@ var KONFIG = {
           '<p class="tanggal">Jadwal ' + esc(date) + ' · masuk pukul ' + esc(start) + '</p><q>' + esc(r.reason || 'Tidak ada alasan yang diisi.') + '</q>' +
           (reviewed ? '' : '<div class="aksi"><button class="btn hijau" data-review-late="' + esc(r.id) + '">Tandai sudah ditinjau</button></div>') + '</li>';
       }).join('') || '<li class="kosong-state"><b>Belum ada konfirmasi keterlambatan</b>Konfirmasi dari karyawan akan muncul di sini setelah mereka mengirim alasan melalui tautan WhatsApp.</li>';
-      $('[data-review-late]').forEach(function (b) {
+      $$('[data-review-late]').forEach(function (b) {
         b.onclick = function () {
           perluAdmin().then(async function (ok) {
             if (!ok) return;
