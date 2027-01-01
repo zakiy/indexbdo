@@ -68,7 +68,7 @@ button{font-family:var(--tema-font,system-ui,sans-serif)}
 <div class="tabs"><button data-tab="attendance" class="active">Riwayat absensi</button><button data-tab="leave">Pengajuan izin</button><button data-tab="pin">Ganti PIN</button></div>
 <div id="attendance" class="card"><h2>Riwayat absensi</h2><div id="attendanceList"><p class="small">Memuat data…</p></div></div>
 <div id="leave" class="card" hidden><h2>Ajukan izin</h2><form id="leaveForm"><label for="leaveType">Jenis</label><select id="leaveType"><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="cuti">Cuti</option></select><label for="startDate">Tanggal mulai</label><input id="startDate" type="date" required><label for="endDate">Tanggal selesai</label><input id="endDate" type="date" required><label for="reason">Alasan</label><textarea id="reason" rows="3" maxlength="500" required></textarea><button>Kirim pengajuan</button></form><p id="leaveMsg" class="small message" role="status"></p><h2 style="margin-top:22px">Riwayat pengajuan</h2><div id="leaveNotice" class="item" hidden role="status" aria-live="polite"></div><div id="leaveList"></div></div>
-<div id="pin" class="card" hidden><h2>Ganti PIN</h2><p class="small">Gunakan PIN lama untuk membuat PIN baru. PIN baru harus tepat 4 angka.</p><form id="changePinForm"><label for="oldPin">PIN lama</label><input id="oldPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="current-password" required><label for="newPin">PIN baru (4 angka)</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required><label for="confirmPin">Ulangi PIN baru</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required><button id="changePinBtn">Simpan PIN baru</button></form><p id="pinMsg" class="small message" role="status"></p></div>
+<div id="pinPanel" class="card" hidden><h2>Ganti PIN</h2><p class="small">Gunakan PIN lama untuk membuat PIN baru. PIN baru harus tepat 4 angka.</p><form id="changePinForm"><label for="oldPin">PIN lama</label><input id="oldPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="current-password" required><label for="newPin">PIN baru (4 angka)</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required><label for="confirmPin">Ulangi PIN baru</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required><button id="changePinBtn">Simpan PIN baru</button></form><p id="pinMsg" class="small message" role="status"></p></div>
 </section></main>
 <script>
 (function(){
@@ -383,7 +383,7 @@ $('leaveForm').addEventListener('submit',async e=>{
 });
 document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{
  const tab=b.dataset.tab;
- $('attendance').hidden=tab!=='attendance';$('leave').hidden=tab!=='leave';$('pin').hidden=tab!=='pin';
+ $('attendance').hidden=tab!=='attendance';$('leave').hidden=tab!=='leave';$('pinPanel').hidden=tab!=='pin';
  document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('active',x===b));
 }));
 $('changePinForm').addEventListener('submit',async e=>{
