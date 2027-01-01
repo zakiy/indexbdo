@@ -67,7 +67,7 @@ button{font-family:var(--tema-font,system-ui,sans-serif)}
 <div class="stats"><div class="stat"><small>Jam masuk</small><b id="checkInTime">--:--</b></div><div class="stat"><small>Jam pulang</small><b id="checkOutTime">--:--</b></div></div></div></div>
 <div class="tabs"><button data-tab="attendance" class="active">Riwayat absensi</button><button data-tab="leave">Pengajuan izin</button></div>
 <div id="attendance" class="card"><h2>Riwayat absensi</h2><div id="attendanceList"><p class="small">Memuat data…</p></div></div>
-<div id="leave" class="card" hidden><h2>Ajukan izin</h2><p class="small">Cuti yang dapat diajukan saat ini hanya cuti melahirkan dan cuti menikah. Cuti biasa belum diberlakukan sesuai kebijakan kantor; jika ada keperluan pribadi, silakan pilih jenis Izin.</p><form id="leaveForm"><label for="leaveType">Jenis</label><select id="leaveType"><option value="izin">Izin (termasuk keperluan/cuti biasa)</option><option value="sakit">Sakit</option><option value="cuti_melahirkan">Cuti Melahirkan</option><option value="cuti_menikah">Cuti Menikah</option></select><label for="startDate">Tanggal mulai</label><input id="startDate" type="date" required><label for="endDate">Tanggal selesai</label><input id="endDate" type="date" required><label for="reason">Alasan</label><textarea id="reason" rows="3" maxlength="500" required></textarea><button>Kirim pengajuan</button></form><p id="leaveMsg" class="small message" role="status"></p><h2 style="margin-top:22px">Riwayat pengajuan</h2><div id="leaveNotice" class="item" hidden role="status" aria-live="polite"></div><div id="leaveList"></div></div>
+<div id="leave" class="card" hidden><h2>Ajukan izin</h2><p class="small">Jika ada keperluan pribadi, silakan pilih jenis Izin.</p><form id="leaveForm"><label for="leaveType">Jenis</label><select id="leaveType"><option value="izin">Izin</option><option value="sakit">Sakit</option><option value="cuti">Cuti</option></select><div id="cutiTypeWrap" hidden><label for="cutiType">Jenis Cuti</label><select id="cutiType"><option value="cuti_melahirkan">Cuti Melahirkan</option><option value="cuti_menikah">Cuti Menikah</option></select></div><label for="startDate">Tanggal mulai</label><input id="startDate" type="date" required><label for="endDate">Tanggal selesai</label><input id="endDate" type="date" required><label for="reason">Alasan</label><textarea id="reason" rows="3" maxlength="500" required></textarea><button>Kirim pengajuan</button></form><p id="leaveMsg" class="small message" role="status"></p><h2 style="margin-top:22px">Riwayat pengajuan</h2><div id="leaveNotice" class="item" hidden role="status" aria-live="polite"></div><div id="leaveList"></div></div>
 <div id="pinPanel" class="card" hidden><h2>Ganti PIN</h2><p class="small">Gunakan PIN lama untuk membuat PIN baru. PIN baru harus tepat 4 angka.</p><form id="changePinForm"><label for="oldPin">PIN lama</label><input id="oldPin" type="password" inputmode="numeric" pattern="[0-9]{4,6}" minlength="4" maxlength="6" autocomplete="current-password" required><label for="newPin">PIN baru (4 angka)</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required><label for="confirmPin">Ulangi PIN baru</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="new-password" required><button id="changePinBtn">Simpan PIN baru</button></form><p id="pinMsg" class="small message" role="status"></p></div>
 </section></main>
 <script>
@@ -374,13 +374,15 @@ $('loginForm').addEventListener('submit',async e=>{
  }catch(err){message('loginMsg',err.message||'Login gagal.','error');}
  finally{$('loginBtn').disabled=false;}
 });
+$('leaveType').addEventListener('change',()=>{$('cutiTypeWrap').hidden=$('leaveType').value!=='cuti';});
 $('leaveForm').addEventListener('submit',async e=>{
  e.preventDefault();message('leaveMsg','Mengirim pengajuan…');
  const {data:{user}}=await db.auth.getUser();
  const {data:profile}=await db.from('profiles').select('employee_id').eq('id',user.id).single();
  const start=$('startDate').value,end=$('endDate').value;
  if(end<start){message('leaveMsg','Tanggal selesai tidak boleh sebelum tanggal mulai.','error');return;}
- const {error}=await db.from('leave_requests').insert({employee_id:profile.employee_id,leave_type:$('leaveType').value,start_date:start,end_date:end,reason:$('reason').value,status:'pending'});
+ const leaveType=$('leaveType').value==='cuti'?$('cutiType').value:$('leaveType').value;
+ const {error}=await db.from('leave_requests').insert({employee_id:profile.employee_id,leave_type:leaveType,start_date:start,end_date:end,reason:$('reason').value,status:'pending'});
  if(error){message('leaveMsg','Pengajuan gagal dikirim.','error');return;}
  $('reason').value='';message('leaveMsg','Pengajuan berhasil dikirim.','success');await loadLeaves(profile.employee_id);
 });
