@@ -282,6 +282,34 @@ function captureSelfie(){
  canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
  return canvas.toDataURL('image/jpeg',0.65);
 }
+let faceDetectorPromise=null;
+async function detectClearFaces(selfieData){
+ if(!faceDetectorPromise){
+  faceDetectorPromise=(async()=>{
+   const vision=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+   const fileset=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+   return vision.FaceDetector.createFromOptions(fileset,{
+    baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite'},
+    runningMode:'IMAGE',minDetectionConfidence:0.55,minSuppressionThreshold:0.3
+   });
+  })().catch(err=>{faceDetectorPromise=null;throw err;});
+ }
+ const detector=await faceDetectorPromise;
+ const image=await new Promise((resolve,reject)=>{
+  const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(new Error('Foto selfie gagal diperiksa. Silakan ulangi.'));img.src=selfieData;
+ });
+ const result=detector.detect(image);
+ const detections=(result.detections||[]).map(d=>{
+  const b=d.boundingBox||{},score=(d.categories&&d.categories[0]&&d.categories[0].score)||0;
+  const area=(Number(b.width||0)*Number(b.height||0))/(image.width*image.height);
+  return {score,area};
+ });
+ const mainFaces=detections.filter(d=>d.score>=0.65&&d.area>=0.07);
+ const otherClearFaces=detections.filter(d=>d.score>=0.70&&d.area>=0.035);
+ if(mainFaces.length===0)throw new Error('Wajah utama belum terlihat jelas. Arahkan kamera ke wajah dan ambil selfie ulang.');
+ if(otherClearFaces.length>=2)throw new Error('Terdeteksi lebih dari satu wajah yang terlihat jelas. Silakan selfie sendiri dan ambil foto ulang.');
+ return true;
+}
 async function submitAttendance(){
  const btn=$('attendanceAction');btn.disabled=true;btn.innerHTML='<span class="att-icon">…</span><span>Memproses</span>';message('attendanceMsg','Memproses absensi…');
  try{
@@ -292,6 +320,7 @@ async function submitAttendance(){
   const needsSelfie=!!(portalSettings.selfie.pakai||portalSettings.selfie.wajib);
   let selfie=needsSelfie?captureSelfie():null;
   if(portalSettings.selfie.wajib&&!selfie)throw new Error('Aktifkan kamera dan pastikan wajah terlihat sebelum absen.');
+  if(selfie)await detectClearFaces(selfie);
   const {data,error}=await db.functions.invoke('employee-attendance',{body:{action,lat:gps?.lat??null,lng:gps?.lng??null,selfie}});
   if(error)throw new Error(data?.error||error.message||'Absensi gagal disimpan.');
   if(data?.error)throw new Error(data.error);
