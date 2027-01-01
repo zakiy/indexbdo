@@ -181,7 +181,7 @@ var KONFIG = {
     if (tgl === hariIni) return 'belum';
     return 'alpa';
   }
-  var LABEL = { hadir: 'Hadir', telat: 'Telat', izin: 'Izin', sakit: 'Sakit', cuti: 'Cuti', alpa: 'Alpa', libur: 'Libur', belum: 'Belum absen', nanti: '' };
+  var LABEL = { hadir: 'Hadir', telat: 'Telat', izin: 'Izin', sakit: 'Sakit', cuti: 'Cuti', cuti_melahirkan: 'Cuti Melahirkan', cuti_menikah: 'Cuti Menikah', alpa: 'Alpa', libur: 'Libur', belum: 'Belum absen', nanti: '' };
   function rekapBulan(k, th, bl) {
     var r = { hadir: 0, telat: 0, izin: 0, sakit: 0, cuti: 0, alpa: 0, libur: 0, lembur: 0, telatMnt: 0, kerja: 0 };
     var akhir = new Date(th, bl + 1, 0).getDate();
@@ -228,7 +228,7 @@ var KONFIG = {
   function chip(s) { return s ? '<span class="status st-' + s + '">' + esc(LABEL[s] || s) + '</span>' : ''; }
   var tToast;
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('tampil'); clearTimeout(tToast); tToast = setTimeout(function () { el.classList.remove('tampil'); }, 2800); }
-  var WARNA_ST = { hadir: 'var(--s-hadir)', telat: 'var(--s-telat)', izin: 'var(--s-izin)', sakit: 'var(--s-sakit)', cuti: 'var(--s-cuti)', alpa: 'var(--s-alpa)', belum: 'color-mix(in srgb, var(--teks) 22%, var(--kartu))', libur: 'var(--s-libur)' };
+  var WARNA_ST = { hadir: 'var(--s-hadir)', telat: 'var(--s-telat)', izin: 'var(--s-izin)', sakit: 'var(--s-sakit)', cuti: 'var(--s-cuti)', cuti_melahirkan: 'var(--s-cuti)', cuti_menikah: 'var(--s-cuti)', alpa: 'var(--s-alpa)', belum: 'color-mix(in srgb, var(--teks) 22%, var(--kartu))', libur: 'var(--s-libur)' };
   function donat(svg, bagian, total, angkaTeks, ket) {
     var C = 2 * Math.PI * 48, off = 0, html = '<circle class="dasar" cx="60" cy="60" r="48"/>';
     bagian.forEach(function (b) {
