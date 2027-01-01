@@ -171,7 +171,12 @@ var KONFIG = {
     var hariIni = kunciTgl(new Date());
     if (k.mulai && tgl < k.mulai) return '';
     if (tgl > hariIni) return 'nanti';
-    if ((k.hariKerja || [1, 2, 3, 4, 5, 6]).indexOf(dariKunci(tgl).getDay()) < 0) return 'libur';
+    // Minggu dan libur nasional tidak pernah dihitung alpa.
+    // Jika ada absensi pada tanggal tersebut, status hadir sudah dikembalikan di atas (karyawan piket).
+    var tanggal = dariKunci(tgl), infoHariLibur = infoLibur(tgl);
+    if (tanggal.getDay() === 0 || (infoHariLibur && infoHariLibur.jenis === 'nasional')) return 'libur';
+    // Cuti bersama bersifat tentatif dan tidak otomatis dianggap hari libur.
+    if ((k.hariKerja || [1, 2, 3, 4, 5, 6]).indexOf(tanggal.getDay()) < 0) return 'libur';
     if (tgl === hariIni) return 'belum';
     return 'alpa';
   }
