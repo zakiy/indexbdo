@@ -115,6 +115,20 @@
     </div>
   </section>
 
+  <!-- MONITORING KEHADIRAN -->
+  <section class="hal" id="hal-monitoring" aria-labelledby="jd-monitoring" hidden>
+    <div class="kepala">
+      <div><p class="sapa">Konfirmasi dari karyawan</p><h1 id="jd-monitoring" data-bagian="teks">Monitoring Kehadiran</h1></div>
+    </div>
+    <p class="catatan">Menampilkan karyawan yang mengonfirmasi akan hadir terlambat melalui tautan WhatsApp. Konfirmasi baru akan ditandai sampai admin meninjau.</p>
+    <div class="tab-seg" role="tablist" aria-label="Saring konfirmasi keterlambatan">
+      <button role="tab" class="seg" data-monitor-filter="menunggu" aria-selected="true">Perlu ditinjau</button>
+      <button role="tab" class="seg" data-monitor-filter="ditinjau" aria-selected="false">Sudah ditinjau</button>
+      <button role="tab" class="seg" data-monitor-filter="semua" aria-selected="false">Semua</button>
+    </div>
+    <ul class="daftar-izin" id="daftarKonfirmasiTerlambat"></ul>
+  </section>
+
   <!-- KALENDER -->
   <section class="hal" id="hal-kalender" aria-labelledby="jd-kal" hidden>
     <div class="kepala">
