@@ -167,6 +167,8 @@ var KONFIG = {
     var tanggal = dariKunci(tgl), infoHariLibur = infoLibur(tgl);
     var hariPiket = tanggal.getDay() === 0 || (infoHariLibur && infoHariLibur.jenis === 'nasional');
     var a = absenTgl(k.id, tgl);
+    // Manajemen tidak diwajibkan absen dan tidak dihitung telat/alpa.
+    if (k.absensiWajib === false) return a ? 'hadir' : 'libur';
     // Pada hari piket, jam kerja fleksibel: absensi selalu Hadir, tanpa status Telat.
     if (a) return hariPiket ? 'hadir' : (a.telat > 0 ? 'telat' : 'hadir');
     var z = izinPada(k.id, tgl);
@@ -419,7 +421,7 @@ var KONFIG = {
   }
 
   // ---------- Navigasi ----------
-  var HAL_ADMIN = ['rekap', 'karyawan', 'atur'];
+  var HAL_ADMIN = ['rekap', 'monitoring', 'karyawan', 'atur'];
   var halAktif = 'absen';
   function buka(h, lewatiKunci) {
     if (HAL_ADMIN.indexOf(h) >= 0 && !lewatiKunci && D.pinAdmin && !sesiAdmin) { perluAdmin().then(function (ok) { if (ok) buka(h, true); }); return; }
@@ -432,7 +434,7 @@ var KONFIG = {
   }
   $$('.nav[data-hal]').forEach(function (b) { b.onclick = function () { buka(b.getAttribute('data-hal')); }; });
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-buka]'); if (b) buka(b.getAttribute('data-buka')); });
-  function render(h) { ({ absen: renderAbsen, kalender: renderKalender, rekap: renderRekap, izin: renderIzin, karyawan: renderKaryawan, atur: renderAtur })[h](); renderLencana(); }
+  function render(h) { ({ absen: renderAbsen, kalender: renderKalender, rekap: renderRekap, monitoring: renderMonitoring, izin: renderIzin, karyawan: renderKaryawan, atur: renderAtur })[h](); renderLencana(); refreshLencanaMonitoring(); }
   function renderSemua() { render(halAktif); if (!$('#kiosk').hidden) renderKiosk(); }
   function renderLencana() {
     var n = D.izin.filter(function (z) { return z.status === 'menunggu'; }).length;
@@ -771,6 +773,81 @@ var KONFIG = {
     });
   }
 
+
+  // ---------- MONITORING KEHADIRAN ----------
+  var filterKonfirmasiTerlambat = 'menunggu';
+  var kanalKonfirmasiTerlambat = null;
+  function clientSupabase() { return window.AbsensiCloud && window.AbsensiCloud.getClient ? window.AbsensiCloud.getClient() : null; }
+  function refreshLencanaMonitoring() {
+    var db = clientSupabase();
+    if (!db) return;
+    db.from('late_attendance_confirmations').select('id', { count: 'exact', head: true })
+      .eq('status', 'perlu_ditinjau').not('responded_at', 'is', null)
+      .then(function (r) {
+        if (r.error) return;
+        var el = $('#lencanaMonitoring');
+        if (!el) return;
+        var n = r.count || 0;
+        el.hidden = !n; el.textContent = n;
+        el.setAttribute('aria-label', n + ' konfirmasi keterlambatan perlu ditinjau');
+      });
+  }
+  function pasangRealtimeKonfirmasiTerlambat() {
+    var db = clientSupabase();
+    if (!db || kanalKonfirmasiTerlambat) return;
+    kanalKonfirmasiTerlambat = db.channel('admin-late-attendance-confirmations')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'late_attendance_confirmations' }, function () {
+        refreshLencanaMonitoring();
+        if (halAktif === 'monitoring') renderMonitoring();
+      }).subscribe();
+  }
+  $('.seg[data-monitor-filter]').forEach(function (b) {
+    b.onclick = function () {
+      filterKonfirmasiTerlambat = b.getAttribute('data-monitor-filter');
+      $('.seg[data-monitor-filter]').forEach(function (x) { x.setAttribute('aria-selected', x === b); });
+      renderMonitoring();
+    };
+  });
+  function renderMonitoring() {
+    var db = clientSupabase(), list = $('#daftarKonfirmasiTerlambat');
+    if (!db || !list) return;
+    list.innerHTML = '<li class="kosong-state">Memuat konfirmasi…</li>';
+    var query = db.from('late_attendance_confirmations')
+      .select('id,employee_id,work_date,scheduled_start_at,responded_at,reason,status,created_at,employees(name)')
+      .not('responded_at', 'is', null).order('responded_at', { ascending: false }).limit(100);
+    if (filterKonfirmasiTerlambat !== 'semua') query = query.eq('status', filterKonfirmasiTerlambat === 'ditinjau' ? 'ditinjau' : 'perlu_ditinjau');
+    query.then(function (result) {
+      if (result.error) { list.innerHTML = '<li class="kosong-state">Data monitoring belum dapat dimuat. Periksa koneksi admin.</li>'; return; }
+      var rows = result.data || [];
+      list.innerHTML = rows.map(function (r, i) {
+        var employee = Array.isArray(r.employees) ? r.employees[0] : r.employees;
+        var name = employee && employee.name || 'Karyawan';
+        var date = new Date(r.work_date + 'T00:00:00+07:00').toLocaleDateString('id-ID', { timeZone:'Asia/Jakarta', day:'numeric', month:'long', year:'numeric' });
+        var start = new Date(r.scheduled_start_at).toLocaleTimeString('id-ID', { timeZone:'Asia/Jakarta', hour:'2-digit', minute:'2-digit' });
+        var responseTime = new Date(r.responded_at).toLocaleString('id-ID', { timeZone:'Asia/Jakarta', dateStyle:'medium', timeStyle:'short' });
+        var reviewed = r.status === 'ditinjau';
+        return '<li class="kartu izin" data-bagian="panel" style="--i:' + i + '"><div class="atas"><div><b>' + esc(name) + '</b><small>Konfirmasi diterima ' + esc(responseTime) + '</small></div>' +
+          '<span class="status ' + (reviewed ? 'st-hadir' : 'st-telat') + '">' + (reviewed ? 'Sudah ditinjau' : 'Perlu perhatian admin') + '</span></div>' +
+          '<p class="tanggal">Jadwal ' + esc(date) + ' · masuk pukul ' + esc(start) + '</p><q>' + esc(r.reason || 'Tidak ada alasan yang diisi.') + '</q>' +
+          (reviewed ? '' : '<div class="aksi"><button class="btn hijau" data-review-late="' + esc(r.id) + '">Tandai sudah ditinjau</button></div>') + '</li>';
+      }).join('') || '<li class="kosong-state"><b>Belum ada konfirmasi keterlambatan</b>Konfirmasi dari karyawan akan muncul di sini setelah mereka mengirim alasan melalui tautan WhatsApp.</li>';
+      $('[data-review-late]').forEach(function (b) {
+        b.onclick = function () {
+          perluAdmin().then(async function (ok) {
+            if (!ok) return;
+            var userResult = await db.auth.getUser();
+            var update = await db.from('late_attendance_confirmations')
+              .update({ status:'ditinjau', reviewed_at:new Date().toISOString(), reviewed_by:userResult.data && userResult.data.user ? userResult.data.user.id : null })
+              .eq('id', b.getAttribute('data-review-late')).eq('status','perlu_ditinjau').not('responded_at','is',null).select('id').maybeSingle();
+            if (update.error) { toast('Status konfirmasi gagal diperbarui.'); return; }
+            toast('Konfirmasi ditandai sudah ditinjau.');
+            renderMonitoring(); refreshLencanaMonitoring();
+          });
+        };
+      });
+    });
+  }
+
   // ---------- KARYAWAN & SHIFT ----------
   function renderKaryawan() {
     $('#gridKary').innerHTML = D.karyawan.map(function (k, i) {
@@ -1092,10 +1169,11 @@ var KONFIG = {
     muat();
     $$('[data-tema-nama]').forEach(function (e) { e.textContent = NAMA_TEMA; });
     pasangLogo();
+    pasangRealtimeKonfirmasiTerlambat();
     detik();
     var awalHal = (location.hash || '').slice(1);
     if (awalHal === 'kiosk') { buka('absen'); bukaKiosk(); }
-    else buka(['absen', 'kalender', 'rekap', 'izin', 'karyawan', 'atur'].indexOf(awalHal) >= 0 ? awalHal : 'absen');
+    else buka(['absen', 'monitoring', 'kalender', 'rekap', 'izin', 'karyawan', 'atur'].indexOf(awalHal) >= 0 ? awalHal : 'absen');
     tandaiBagian(); hitungTeksBagian();
   }).catch(function (e) { console.error('Aplikasi tidak dapat memuat data cloud:', e); });
 })();
