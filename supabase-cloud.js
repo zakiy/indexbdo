@@ -75,6 +75,7 @@
       x.phone = r.phone || '';
       if (profilePhotoByEmployee[r.id]) x.foto = profilePhotoByEmployee[r.id];
       x.aktif = r.active !== false;
+      x.absensiWajib = r.attendance_required !== false;
       x._cloudId = r.id;
       return x;
     });
@@ -124,7 +125,7 @@
   }
   async function fetchAll() {
     var results = await Promise.all([
-      allRows('employees','id,legacy_id,name,position,phone,active,legacy_data'),
+      allRows('employees','id,legacy_id,name,position,phone,active,attendance_required,legacy_data'),
       allRows('attendance','id,legacy_id,employee_id,work_date,check_in,check_out,check_in_selfie_path,check_out_selfie_path,legacy_data'),
       allRows('leave_requests','id,legacy_id,employee_id,leave_type,start_date,end_date,reason,status,created_at,reviewed_at,legacy_data'),
       allRows('employee_profile_photos','employee_id,photo_data'),
