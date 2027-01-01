@@ -398,8 +398,10 @@ var KONFIG = {
         var mM = keMenit(sh.masuk), mP = keMenit(sh.pulang), mK = kini.getHours() * 60 + kini.getMinutes();
         if (mP < mM && mK < mP) tgl = kunciTgl(tambahHari(kini, -1));
         if (absenTgl(kid, tgl)) { toast('Sudah check-in untuk ' + tglPendek(tgl)); return; }
-        var tel = Math.round((kini - jadwalMasuk(tgl, sh)) / 60e3);
-        rec = { id: uid(), kid: kid, tgl: tgl, masuk: kini.toISOString(), pulang: null, telat: tel > sh.toleransi ? tel : 0, lembur: 0, jadwal: { masuk: sh.masuk, pulang: sh.pulang }, lokasi: lokasi, foto: false, sumber: sumber };
+        var tanggalAbsen = dariKunci(tgl), infoLiburAbsen = infoLibur(tgl);
+        var hariPiket = tanggalAbsen.getDay() === 0 || (infoLiburAbsen && infoLiburAbsen.jenis === 'nasional');
+        var tel = hariPiket ? 0 : Math.round((kini - jadwalMasuk(tgl, sh)) / 60e3);
+        rec = { id: uid(), kid: kid, tgl: tgl, masuk: kini.toISOString(), pulang: null, telat: !hariPiket && tel > sh.toleransi ? tel : 0, lembur: 0, jadwal: { masuk: sh.masuk, pulang: sh.pulang }, lokasi: lokasi, foto: false, sumber: sumber };
         D.absen.push(rec);
       }
       var simpanFoto = foto ? fotoSimpan(rec.id + (pulang ? '-p' : ''), foto).then(function () { if (!pulang) rec.foto = true; else rec.fotoPulang = true; }).catch(function () { toast('Foto gagal disimpan'); }) : Promise.resolve();
