@@ -164,17 +164,18 @@ var KONFIG = {
   }
   // status: hadir | telat | izin | sakit | cuti | alpa | libur | belum | nanti | '' (sebelum mulai kerja)
   function statusHari(k, tgl) {
+    var tanggal = dariKunci(tgl), infoHariLibur = infoLibur(tgl);
+    var hariPiket = tanggal.getDay() === 0 || (infoHariLibur && infoHariLibur.jenis === 'nasional');
     var a = absenTgl(k.id, tgl);
-    if (a) return a.telat > 0 ? 'telat' : 'hadir';
+    // Pada hari piket, jam kerja fleksibel: absensi selalu Hadir, tanpa status Telat.
+    if (a) return hariPiket ? 'hadir' : (a.telat > 0 ? 'telat' : 'hadir');
     var z = izinPada(k.id, tgl);
     if (z) return z.jenis;
     var hariIni = kunciTgl(new Date());
     if (k.mulai && tgl < k.mulai) return '';
     if (tgl > hariIni) return 'nanti';
     // Minggu dan libur nasional tidak pernah dihitung alpa.
-    // Jika ada absensi pada tanggal tersebut, status hadir sudah dikembalikan di atas (karyawan piket).
-    var tanggal = dariKunci(tgl), infoHariLibur = infoLibur(tgl);
-    if (tanggal.getDay() === 0 || (infoHariLibur && infoHariLibur.jenis === 'nasional')) return 'libur';
+    if (hariPiket) return 'libur';
     // Cuti bersama bersifat tentatif dan tidak otomatis dianggap hari libur.
     if ((k.hariKerja || [1, 2, 3, 4, 5, 6]).indexOf(tanggal.getDay()) < 0) return 'libur';
     if (tgl === hariIni) return 'belum';
